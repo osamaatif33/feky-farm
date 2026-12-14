@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity } from './models.js';
+import { seedModules } from './seed-modules.js';
 
 const D = (s) => new Date(s + 'T09:00:00.000Z');
 
@@ -140,5 +141,6 @@ export async function seed() {
   log(farm2, owner, 'create', 'assignment', 'أسند مزرعة مزرعة الوادي إلى سارة فؤاد', D('2026-09-02'));
   await Activity.insertMany(activity);
 
+  await seedModules({ farm1, farm2, mahmoud, sara });
   console.log('[seed] done: 1 owner, 2 engineers, 2 farms');
 }

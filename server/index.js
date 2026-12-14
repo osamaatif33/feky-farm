@@ -9,7 +9,10 @@ import jwt from 'jsonwebtoken';
 import { connectDb } from './db.js';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit } from './models.js';
+import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice } from './models.js';
+import { mountModules, farmModules } from './modules.js';
+
+const MODELS = { Farm, User, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice };
 import { seed } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -530,7 +533,8 @@ async function farmReport(farm, from, to) {
 
 app.get('/api/reports/farm/:id', authRequired, farmAccess, wrap(async (req, res) => {
   const data = await farmReport(req.farm, req.query.from, req.query.to);
-  res.json({ report: data, range: { from: req.query.from || null, to: req.query.to || null } });
+  const modules = await farmModules(MODELS, req.farm._id, req.query.from, req.query.to);
+  res.json({ report: data, modules, range: { from: req.query.from || null, to: req.query.to || null } });
 }));
 
 app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => {
@@ -563,6 +567,20 @@ app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => 
       warehouseCount: (wh[k] || {}).count || 0
     };
   });
+  const moduleRows = [];
+  for (const f of farms) {
+    const m = await farmModules(MODELS, f._id, from, to);
+    moduleRows.push({ id: String(f._id), name: f.name, ...m.totals });
+  }
+  const modulesTotal = moduleRows.reduce((a, r) => ({
+    inventoryValue: a.inventoryValue + r.inventoryValue,
+    lowStockCount: a.lowStockCount + r.lowStockCount,
+    purchasesTotal: a.purchasesTotal + r.purchasesTotal,
+    paidTotal: a.paidTotal + r.paidTotal,
+    unpaidTotal: a.unpaidTotal + r.unpaidTotal,
+    payrollDue: a.payrollDue + r.payrollDue
+  }), { inventoryValue: 0, lowStockCount: 0, purchasesTotal: 0, paidTotal: 0, unpaidTotal: 0, payrollDue: 0 });
+
   const total = rows.reduce((a, r) => ({
     revenue: a.revenue + r.revenue, expenses: a.expenses + r.expenses, net: a.net + r.net,
     pesticideCost: a.pesticideCost + r.pesticideCost, visits: a.visits + r.visits,
@@ -572,6 +590,8 @@ app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => 
     owner: publicUser(req.user),
     range: { from: from || null, to: to || null },
     farms: rows,
+    moduleRows,
+    modulesTotal,
     totals: total,
     activity: actAgg,
     activityByActor: actByActor.map((a) => ({ name: (a._id || {}).name || 'غير معروف', role: (a._id || {}).role || '', count: a.count, last: a.last }))
@@ -623,6 +643,17 @@ app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
     Visit.countDocuments({ farm: { $in: ids }, date: { $gte: new Date(now.getTime() - 30 * 86400000) } }),
     Activity.find({ farm: { $in: ids } }).sort({ at: -1 }).limit(8).lean()
   ]);
+  let moduleTotals = { inventoryValue: 0, lowStockCount: 0, unpaidTotal: 0, payrollDue: 0, purchasesTotal: 0 };
+  for (const f of farms) {
+    const m = await farmModules(MODELS, f._id);
+    moduleTotals = {
+      inventoryValue: moduleTotals.inventoryValue + m.totals.inventoryValue,
+      lowStockCount: moduleTotals.lowStockCount + m.totals.lowStockCount,
+      unpaidTotal: moduleTotals.unpaidTotal + m.totals.unpaidTotal,
+      payrollDue: moduleTotals.payrollDue + m.totals.payrollDue,
+      purchasesTotal: moduleTotals.purchasesTotal + m.totals.purchasesTotal
+    };
+  }
   const expMap = Object.fromEntries(exp.map((r) => [String(r._id), r.total]));
   const revMap = Object.fromEntries(rev.map((r) => [String(r._id), r.total]));
   const totalRevenue = Object.values(revMap).reduce((a, b) => a + b, 0);
@@ -641,7 +672,12 @@ app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
       expenses: totalExpenses,
       net: totalRevenue - totalExpenses,
       lowStock: (lowStock[0] || {}).n || 0,
-      visits30
+      visits30,
+      inventoryValue: moduleTotals.inventoryValue,
+      inventoryLow: moduleTotals.lowStockCount,
+      invoicesUnpaid: moduleTotals.unpaidTotal,
+      payrollDue: moduleTotals.payrollDue,
+      purchasesTotal: moduleTotals.purchasesTotal
     },
     activity
   });
@@ -653,6 +689,8 @@ app.get('/api/audit', authRequired, ownerOnly, wrap(async (req, res) => {
 }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
+
+mountModules(app, { wrap, authRequired, farmAccess, ownerOnly, logActivity, audit, models: MODELS });
 
 const dist = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(dist)) {

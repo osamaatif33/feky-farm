@@ -45,7 +45,10 @@ export default function Reports() {
               <div className="row" style={{ marginTop: 10 }}>
                 <Link className="btn btn-sm btn-soft" to={'/reports/farm/' + f._id}>التقرير الشامل</Link>
                 <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/pesticides'}>مبيدات</Link>
-                <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/warehouse'}>مخزن</Link>
+                <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/inventory'}>مخزون</Link>
+                <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/purchases'}>مشتريات</Link>
+                <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/payroll'}>رواتب</Link>
+                <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/invoices'}>فواتير</Link>
                 <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/expenses'}>مصاريف</Link>
                 <Link className="btn btn-sm" to={'/reports/farm/' + f._id + '/visits'}>زيارات</Link>
               </div>

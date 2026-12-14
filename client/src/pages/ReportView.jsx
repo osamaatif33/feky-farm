@@ -7,11 +7,15 @@ import { EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES, fmtDate, money, num, num1, is
 
 const SECTION_TITLES = {
   pesticides: 'تقرير المبيدات',
-  warehouse: 'تقرير المخزن',
+  inventory: 'تقرير المخزون',
+  purchases: 'تقرير المشتريات',
+  payroll: 'تقرير الرواتب',
+  invoices: 'تقرير الفواتير',
   expenses: 'تقرير المصاريف',
   revenues: 'تقرير الإيرادات',
   visits: 'تقرير الزيارات'
 };
+const CATEGORIES = { seed: 'تقاوي', fertilizer: 'أسمدة', pesticide: 'مبيدات', feed: 'علف', part: 'قطع غيار', other: 'أخرى' };
 
 function RHead({ title, sub }) {
   return (
@@ -97,8 +101,8 @@ export default function ReportView({ kind }) {
 
       <div className="report" ref={ref}>
         {kind === 'owner' && <OwnerReport data={data} range={range} />}
-        {kind === 'farm' && <FarmReport report={data.report} range={range} />}
-        {kind === 'section' && <SectionReport report={data.report} section={section} range={range} />}
+        {kind === 'farm' && <FarmReport report={data.report} modules={data.modules} range={range} />}
+        {kind === 'section' && <SectionReport report={data.report} modules={data.modules} section={section} range={range} />}
         {kind === 'engineer' && <EngineerReport data={data} range={range} />}
         <RFoot range={range} />
       </div>
@@ -155,6 +159,32 @@ function OwnerReport({ data, range }) {
         </div>
       </div>
 
+      {data.moduleRows && (
+        <div className="rsec">
+          <h2>المخزون والمشتريات والرواتب والفواتير</h2>
+          <div className="tablewrap">
+            <table>
+              <thead><tr><th>المزرعة</th><th>قيمة المخزون</th><th>تحت الحد</th><th>المشتريات</th><th>مدفوع للعميل</th><th>غير مدفوع</th><th>مستحق رواتب</th></tr></thead>
+              <tbody>
+                {data.moduleRows.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.name}</td><td>{money(r.inventoryValue)}</td><td>{num(r.lowStockCount)}</td>
+                    <td>{money(r.purchasesTotal)}</td><td>{money(r.paidTotal)}</td><td>{money(r.unpaidTotal)}</td><td>{money(r.payrollDue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>الإجمالي</td><td>{money(data.modulesTotal.inventoryValue)}</td><td>{num(data.modulesTotal.lowStockCount)}</td>
+                  <td>{money(data.modulesTotal.purchasesTotal)}</td><td>{money(data.modulesTotal.paidTotal)}</td>
+                  <td>{money(data.modulesTotal.unpaidTotal)}</td><td>{money(data.modulesTotal.payrollDue)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+
       <div className="rsec">
         <h2>مين عمل إيه</h2>
         <div className="tablewrap">
@@ -187,7 +217,7 @@ function OwnerReport({ data, range }) {
   );
 }
 
-function FarmReport({ report, range }) {
+function FarmReport({ report, modules, range }) {
   const t = report.totals;
   const f = report.farm;
   return (
@@ -241,6 +271,27 @@ function FarmReport({ report, range }) {
         head={['التاريخ', 'المهندس', 'الغرض', 'ما تم', 'المدة']}
         render={(v) => [fmtDate(v.date), v.engineer?.name || '—', v.purpose || '—', v.actions || v.observations || '—', num1(v.durationHours) + ' ساعة']} />
 
+      {modules && (
+        <>
+          <SectionTable title="المخزون" rows={modules.inventory} empty="لا أصناف"
+            head={['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'حد التنبيه']}
+            render={(i) => [i.name, CATEGORIES[i.category] || '—', num1(i.quantity) + ' ' + i.unit, money(i.unitPrice), money(Number(i.quantity) * Number(i.unitPrice)), num1(i.minQuantity) + ' ' + i.unit]}
+            total={'قيمة المخزون: ' + money(modules.totals.inventoryValue)} />
+          <SectionTable title="المشتريات" rows={modules.purchases} empty="لا فواتير شراء"
+            head={['التاريخ', 'المورد', 'رقم الفاتورة', 'البنود', 'الإجمالي', 'الحالة']}
+            render={(p) => [fmtDate(p.date), p.supplierName, p.invoiceNo || '—', (p.items || []).map((l) => l.name + ' ' + num1(l.quantity) + ' ' + l.unit).join(' · '), money(p.total), p.paid ? 'مدفوعة' : 'غير مدفوعة']}
+            total={'إجمالي المشتريات: ' + money(modules.totals.purchasesTotal)} />
+          <SectionTable title="الرواتب (الشهر الحالي)" rows={modules.payroll} empty="لا عمال"
+            head={['العامل', 'أيام الحضور', 'الأساسي', 'مكافآت', 'سلف', 'خصومات', 'الصافي']}
+            render={(r) => [r.worker.name, num1(r.days), money(r.base), money(r.bonus), money(r.advances), money(r.deductions), money(r.net)]}
+            total={'إجمالي المستحق: ' + money(modules.totals.payrollDue)} />
+          <SectionTable title="الفواتير" rows={modules.invoices} empty="لا فواتير"
+            head={['الفاتورة', 'العميل', 'التاريخ', 'الإجمالي', 'الحالة']}
+            render={(v) => [v.invoiceNo || '—', v.customerName, fmtDate(v.date), money(v.total), v.status === 'paid' ? 'مدفوعة' : 'غير مدفوعة']}
+            total={'مدفوع: ' + money(modules.totals.paidTotal) + ' — غير مدفوع: ' + money(modules.totals.unpaidTotal)} />
+        </>
+      )}
+
       <SectionTable title="آخر العمليات" rows={report.activity.slice(0, 25)} empty="لا نشاط"
         head={['التاريخ', 'الشخص', 'العملية']}
         render={(a) => [fmtDate(a.at), a.actorName, a.summary]} />
@@ -248,15 +299,20 @@ function FarmReport({ report, range }) {
   );
 }
 
-function SectionReport({ report, section, range }) {
+function SectionReport({ report, modules, section, range }) {
   const f = report.farm;
   const t = report.totals;
+  const mt = (modules && modules.totals) || {};
   const map = {
     pesticides: { title: 'المبيدات', rows: report.pesticides, head: ['التاريخ', 'المبيد', 'المادة الفعالة', 'الآفة', 'الجرعة', 'المساحة', 'فترة الأمان', 'التكلفة'], render: (p) => [fmtDate(p.applicationDate), p.productName, p.activeIngredient, p.targetPest, (num1(p.doseAmount) + ' ' + p.doseUnit).trim(), num1(p.areaFeddan) + ' فدان', num(p.safetyPeriodDays) + ' يوم', money(p.cost)], total: 'إجمالي تكلفة المبيدات: ' + money(t.pesticideCost) },
     warehouse: { title: 'المخزن', rows: report.warehouse, head: ['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'المورد'], render: (w) => [w.name, WAREHOUSE_CATEGORIES[w.category] || w.category, num1(w.quantity) + ' ' + w.unit, money(w.unitPrice), money(Number(w.quantity) * Number(w.unitPrice)), w.supplier || '—'], total: 'قيمة المخزن: ' + money(t.warehouseValue) },
     expenses: { title: 'المصاريف', rows: report.expenses, head: ['التاريخ', 'البند', 'الوصف', 'مدفوع لـ', 'المبلغ'], render: (e) => [fmtDate(e.date), EXPENSE_CATEGORIES[e.category] || e.category, e.description, e.paidTo || '—', money(e.amount)], total: 'إجمالي المصاريف: ' + money(t.expenses) },
     revenues: { title: 'الإيرادات', rows: report.revenues, head: ['التاريخ', 'المحصول', 'الكمية', 'المشتري', 'المبلغ'], render: (r) => [fmtDate(r.date), r.crop, num1(r.quantity) + ' ' + r.unit, r.buyer || '—', money(r.amount)], total: 'إجمالي الإيرادات: ' + money(t.revenue) },
-    visits: { title: 'الزيارات', rows: report.visits, head: ['التاريخ', 'المهندس', 'الغرض', 'ما تم', 'المدة'], render: (v) => [fmtDate(v.date), v.engineer?.name || '—', v.purpose || '—', v.actions || v.observations || '—', num1(v.durationHours) + ' ساعة'], total: 'عدد الزيارات: ' + num(t.visits) }
+    visits: { title: 'الزيارات', rows: report.visits, head: ['التاريخ', 'المهندس', 'الغرض', 'ما تم', 'المدة'], render: (v) => [fmtDate(v.date), v.engineer?.name || '—', v.purpose || '—', v.actions || v.observations || '—', num1(v.durationHours) + ' ساعة'], total: 'عدد الزيارات: ' + num(t.visits) },
+    inventory: { title: 'المخزون', rows: (modules && modules.inventory) || [], head: ['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'حد التنبيه'], render: (i) => [i.name, CATEGORIES[i.category] || '—', num1(i.quantity) + ' ' + i.unit, money(i.unitPrice), money(Number(i.quantity) * Number(i.unitPrice)), num1(i.minQuantity) + ' ' + i.unit], total: 'قيمة المخزون: ' + money(mt.inventoryValue || 0) },
+    purchases: { title: 'المشتريات', rows: (modules && modules.purchases) || [], head: ['التاريخ', 'المورد', 'رقم الفاتورة', 'البنود', 'الإجمالي', 'الحالة'], render: (p) => [fmtDate(p.date), p.supplierName, p.invoiceNo || '—', (p.items || []).map((l) => l.name + ' ' + num1(l.quantity) + ' ' + l.unit).join(' · '), money(p.total), p.paid ? 'مدفوعة' : 'غير مدفوعة'], total: 'إجمالي المشتريات: ' + money(mt.purchasesTotal || 0) },
+    payroll: { title: 'الرواتب', rows: (modules && modules.payroll) || [], head: ['العامل', 'أيام الحضور', 'الأساسي', 'مكافآت', 'سلف', 'خصومات', 'الصافي'], render: (r) => [r.worker.name, num1(r.days), money(r.base), money(r.bonus), money(r.advances), money(r.deductions), money(r.net)], total: 'إجمالي المستحق: ' + money(mt.payrollDue || 0) },
+    invoices: { title: 'الفواتير', rows: (modules && modules.invoices) || [], head: ['الفاتورة', 'العميل', 'التاريخ', 'الإجمالي', 'الحالة'], render: (v) => [v.invoiceNo || '—', v.customerName, fmtDate(v.date), money(v.total), v.status === 'paid' ? 'مدفوعة' : 'غير مدفوعة'], total: 'مدفوع: ' + money(mt.paidTotal || 0) + ' — غير مدفوع: ' + money(mt.unpaidTotal || 0) }
   };
   const cfg = map[section];
   if (!cfg) return <div className="empty">قسم غير معروف</div>;

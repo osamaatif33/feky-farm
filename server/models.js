@@ -122,6 +122,96 @@ const auditSchema = new Schema({
   at: { type: Date, default: Date.now, index: true }
 });
 
+
+const inventoryItemSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  name: { type: String, required: true, trim: true },
+  category: { type: String, enum: ['seed', 'fertilizer', 'pesticide', 'feed', 'part', 'other'], default: 'other' },
+  unit: { type: String, default: 'كجم' },
+  quantity: { type: Number, default: 0 },
+  minQuantity: { type: Number, default: 0 },
+  unitPrice: { type: Number, default: 0 },
+  supplier: { type: String, default: '' },
+  notes: { type: String, default: '' },
+  updatedBy: { type: Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+const stockMovementSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  item: { type: Schema.Types.ObjectId, ref: 'InventoryItem', required: true, index: true },
+  type: { type: String, enum: ['in', 'out'], required: true },
+  quantity: { type: Number, required: true },
+  date: { type: Date, required: true, index: true },
+  reason: { type: String, default: '' },
+  engineer: { type: Schema.Types.ObjectId, ref: 'User' },
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  note: { type: String, default: '' },
+  purchase: { type: Schema.Types.ObjectId, ref: 'Purchase' }
+}, { timestamps: true });
+
+const purchaseSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  supplierName: { type: String, required: true },
+  invoiceNo: { type: String, default: '' },
+  date: { type: Date, required: true, index: true },
+  items: [{
+    itemId: { type: Schema.Types.ObjectId, ref: 'InventoryItem' },
+    name: String,
+    unit: String,
+    quantity: Number,
+    unitPrice: Number
+  }],
+  total: { type: Number, default: 0 },
+  paid: { type: Boolean, default: false },
+  notes: { type: String, default: '' },
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+const workerSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  name: { type: String, required: true, trim: true },
+  phone: { type: String, default: '' },
+  role: { type: String, default: 'عامل' },
+  wageType: { type: String, enum: ['daily', 'monthly'], default: 'daily' },
+  wageAmount: { type: Number, default: 0 },
+  active: { type: Boolean, default: true }
+}, { timestamps: true });
+
+const attendanceSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  worker: { type: Schema.Types.ObjectId, ref: 'Worker', required: true, index: true },
+  date: { type: Date, required: true, index: true },
+  status: { type: String, enum: ['present', 'half', 'absent'], default: 'present' },
+  note: { type: String, default: '' },
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+attendanceSchema.index({ farm: 1, worker: 1, date: 1 }, { unique: true });
+
+const payrollAdjSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  worker: { type: Schema.Types.ObjectId, ref: 'Worker', required: true, index: true },
+  month: { type: String, required: true, index: true },
+  type: { type: String, enum: ['advance', 'deduction', 'bonus'], default: 'advance' },
+  amount: { type: Number, required: true },
+  date: { type: Date, default: Date.now },
+  note: { type: String, default: '' },
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+const invoiceSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  customerName: { type: String, required: true },
+  customerPhone: { type: String, default: '' },
+  invoiceNo: { type: String, default: '' },
+  date: { type: Date, required: true, index: true },
+  items: [{ crop: String, quantity: Number, unit: String, unitPrice: Number }],
+  total: { type: Number, default: 0 },
+  status: { type: String, enum: ['paid', 'unpaid'], default: 'unpaid', index: true },
+  paidAt: Date,
+  notes: { type: String, default: '' },
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
 export const User = mongoose.model('User', userSchema);
 export const Farm = mongoose.model('Farm', farmSchema);
 export const Pesticide = mongoose.model('Pesticide', pesticideSchema);
@@ -131,3 +221,10 @@ export const Revenue = mongoose.model('Revenue', revenueSchema);
 export const Visit = mongoose.model('Visit', visitSchema);
 export const Activity = mongoose.model('Activity', activitySchema);
 export const Audit = mongoose.model('Audit', auditSchema);
+export const InventoryItem = mongoose.model('InventoryItem', inventoryItemSchema);
+export const StockMovement = mongoose.model('StockMovement', stockMovementSchema);
+export const Purchase = mongoose.model('Purchase', purchaseSchema);
+export const Worker = mongoose.model('Worker', workerSchema);
+export const Attendance = mongoose.model('Attendance', attendanceSchema);
+export const PayrollAdj = mongoose.model('PayrollAdj', payrollAdjSchema);
+export const Invoice = mongoose.model('Invoice', invoiceSchema);

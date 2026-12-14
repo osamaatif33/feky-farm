@@ -40,7 +40,13 @@ export default function Home() {
 
       <div className="grid stats">
         <Stat label="زيارات آخر ٣٠ يوم" value={num(t.visits30)} />
-        <Stat label="أصناف تحت حد التنبيه" value={num(t.lowStock)} tone={t.lowStock > 0 ? 'bad' : ''} />
+        <Stat label="قيمة المخزون" value={money(t.inventoryValue || 0)} small />
+        <Stat label="أصناف تحت حد التنبيه" value={num(t.inventoryLow || 0)} tone={(t.inventoryLow || 0) > 0 ? 'bad' : ''} />
+        <Stat label="فواتير غير مدفوعة" value={money(t.invoicesUnpaid || 0)} tone={(t.invoicesUnpaid || 0) > 0 ? 'bad' : ''} small />
+      </div>
+      <div className="grid stats">
+        <Stat label="مستحق رواتب هذا الشهر" value={money(t.payrollDue || 0)} small />
+        <Stat label="مشتريات مسجلة" value={money(t.purchasesTotal || 0)} small />
       </div>
 
       <div className="card pad0">

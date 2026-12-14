@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, FormFields, Icon, Modal, Spinner, Stat } from '../components/ui.jsx';
 import { FarmForm } from './Farms.jsx';
+import { InventoryTab, PurchasesTab, PayrollTab, InvoicesTab } from './modules.jsx';
 import {
   CROP_STATUS, ENTRY_FORMS, EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES,
   fmtDate, money, num, num1, today
@@ -12,7 +13,10 @@ import {
 const TABS = [
   { key: 'overview', label: 'نظرة عامة' },
   { key: 'pesticides', label: 'المبيدات' },
-  { key: 'warehouse', label: 'المخزن' },
+  { key: 'inventory', label: 'المخزون', module: true },
+  { key: 'purchases', label: 'المشتريات', module: true },
+  { key: 'payroll', label: 'الرواتب', module: true },
+  { key: 'invoices', label: 'الفواتير', module: true },
   { key: 'expenses', label: 'المصاريف' },
   { key: 'revenues', label: 'الإيرادات' },
   { key: 'visits', label: 'الزيارات' },
@@ -45,6 +49,7 @@ export default function FarmDetail() {
 
   useEffect(() => {
     if (tab === 'overview' || tab === 'team') return;
+    if (TABS.find((t) => t.key === tab)?.module) return;
     setLoadingItems(true);
     api('/farms/' + id + '/' + tab).then((d) => setItems(d.items || [])).catch((e) => setErr(e.message)).finally(() => setLoadingItems(false));
   }, [tab, id]);
@@ -174,7 +179,12 @@ export default function FarmDetail() {
         </div>
       )}
 
-      {['pesticides', 'warehouse', 'expenses', 'revenues', 'visits'].includes(tab) && (
+      {tab === 'inventory' && <InventoryTab farmId={id} canEdit={canEdit} onChanged={loadFarm} />}
+      {tab === 'purchases' && <PurchasesTab farmId={id} canEdit={canEdit} onChanged={loadFarm} />}
+      {tab === 'payroll' && <PayrollTab farmId={id} canEdit={canEdit} />}
+      {tab === 'invoices' && <InvoicesTab farmId={id} canEdit={canEdit} onChanged={loadFarm} />}
+
+      {['pesticides', 'expenses', 'revenues', 'visits'].includes(tab) && (
         <div className="card pad0">
           <div className="spread" style={{ padding: '12px 14px' }}>
             <h2>{tabs.find((t) => t.key === tab)?.label}</h2>
