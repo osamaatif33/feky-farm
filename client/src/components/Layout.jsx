@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { Icon, Logo } from './ui.jsx';
+import { AuthImage } from './photos.jsx';
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -32,6 +33,7 @@ export function Layout() {
             <small>إدارة المزارع والتقارير</small>
           </div>
           <span className="rolechip">{user?.role === 'owner' ? 'صاحب مزرعة' : 'مهندس زراعي'}</span>
+          {user?.avatarUrl && <AuthImage url={user.avatarUrl} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} />}
           <button className="iconbtn" title="خروج" onClick={() => { logout(); nav('/login'); }}>
             <Icon name="logout" size={16} />
           </button>

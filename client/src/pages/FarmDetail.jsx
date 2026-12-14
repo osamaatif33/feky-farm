@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, FormFields, Icon, Modal, Spinner, Stat } from '../components/ui.jsx';
 import { FarmForm } from './Farms.jsx';
 import { InventoryTab, PurchasesTab, PayrollTab, InvoicesTab } from './modules.jsx';
+import { GalleryTab, PhotoPicker, uploadPhotos } from '../components/photos.jsx';
 import {
   CROP_STATUS, ENTRY_FORMS, EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES,
   fmtDate, money, num, num1, today
@@ -20,6 +21,7 @@ const TABS = [
   { key: 'expenses', label: 'المصاريف' },
   { key: 'revenues', label: 'الإيرادات' },
   { key: 'visits', label: 'الزيارات' },
+  { key: 'photos', label: 'الصور', module: true },
   { key: 'activity', label: 'السجل' },
   { key: 'team', label: 'المهندسون', ownerOnly: true }
 ];
@@ -40,6 +42,7 @@ export default function FarmDetail() {
   const [busy, setBusy] = useState(false);
   const [editFarm, setEditFarm] = useState(false);
   const [team, setTeam] = useState(null);
+  const [pendingPhotos, setPendingPhotos] = useState([]);
 
   const loadFarm = () => api('/farms/' + id).then((d) => {
     setFarm(d.farm); setTotals(d.totals); setCanEdit(d.canEdit);
@@ -68,13 +71,20 @@ export default function FarmDetail() {
     if (kind === 'pesticides') init.doseUnit = 'لتر/فدان';
     setValues(init);
     setSaveErr('');
+    setPendingPhotos([]);
     setForm(kind);
   }
 
   async function saveEntry() {
     setBusy(true); setSaveErr('');
     try {
-      await api('/farms/' + id + '/' + form, { method: 'POST', body: values });
+      const res = await api('/farms/' + id + '/' + form, { method: 'POST', body: values });
+      const createdId = res && res.item ? res.item._id : undefined;
+      if (pendingPhotos.length) {
+        const kind = form === 'visits' ? 'visit' : form === 'expenses' ? 'expense' : 'gallery';
+        await uploadPhotos(id, kind, pendingPhotos, { refId: createdId, date: values.date, title: values.purpose || values.description || '' });
+        setPendingPhotos([]);
+      }
       setForm(null);
       const d = await api('/farms/' + id + '/' + form);
       setItems(d.items || []);
@@ -183,6 +193,7 @@ export default function FarmDetail() {
       {tab === 'purchases' && <PurchasesTab farmId={id} canEdit={canEdit} onChanged={loadFarm} />}
       {tab === 'payroll' && <PayrollTab farmId={id} canEdit={canEdit} />}
       {tab === 'invoices' && <InvoicesTab farmId={id} canEdit={canEdit} onChanged={loadFarm} />}
+      {tab === 'photos' && <GalleryTab farmId={id} canEdit={canEdit} />}
 
       {['pesticides', 'expenses', 'revenues', 'visits'].includes(tab) && (
         <div className="card pad0">
@@ -262,6 +273,9 @@ export default function FarmDetail() {
         </>}>
         {saveErr && <div className="err">{saveErr}</div>}
         {form && <FormFields fields={ENTRY_FORMS[form].fields} values={values} onChange={(k, v) => setValues((s) => ({ ...s, [k]: v }))} />}
+        {form && ['visits', 'expenses'].includes(form) && (
+          <PhotoPicker files={pendingPhotos} setFiles={setPendingPhotos} label="صور مع السجل (اختياري)" />
+        )}
       </Modal>
 
       <FarmForm open={editFarm} initial={{ id, ...farm }} onClose={() => setEditFarm(false)} onSaved={loadFarm} />

@@ -2,9 +2,29 @@ import React, { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Icon } from '../components/ui.jsx';
+import { AuthImage, compressImage } from '../components/photos.jsx';
 
 export default function Profile() {
-  const { user, logout } = useAuth();
+  const { user, setUser, logout } = useAuth();
+  const [avatarErr, setAvatarErr] = useState('');
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  async function onAvatar(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setAvatarBusy(true); setAvatarErr('');
+    try {
+      const img = await compressImage(file);
+      if (img.error) { setAvatarErr(img.error); return; }
+      const res = await api('/auth/photo', { method: 'POST', body: { data: img.data } });
+      setUser({ ...user, avatarUrl: res.avatarUrl });
+    } catch (err) {
+      setAvatarErr(err.message);
+    } finally {
+      setAvatarBusy(false);
+      if (e.target) e.target.value = '';
+    }
+  }
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [msg, setMsg] = useState('');
@@ -25,12 +45,19 @@ export default function Profile() {
     <div className="stack">
       <div className="card">
         <div className="row">
-          <div className="avatar" style={{ width: 52, height: 52, fontSize: 18 }}>{user.name.slice(0, 1)}</div>
-          <div>
+          {user.avatarUrl
+            ? <AuthImage url={user.avatarUrl} style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover' }} />
+            : <div className="avatar" style={{ width: 52, height: 52, fontSize: 18 }}>{user.name.slice(0, 1)}</div>}
+          <div style={{ flex: 1 }}>
             <h2>{user.name}</h2>
             <small>{user.email}</small>
           </div>
+          <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+            <Icon name="plus" size={14} /> {avatarBusy ? 'جاري الرفع…' : 'صورة الحساب'}
+            <input type="file" accept="image/*" onChange={onAvatar} style={{ display: 'none' }} />
+          </label>
         </div>
+        {avatarErr && <div className="err" style={{ marginTop: 8 }}>{avatarErr}</div>}
         <dl className="kv" style={{ marginTop: 12 }}>
           <dt>الدور</dt><dd>{user.role === 'owner' ? 'صاحب مزرعة' : 'مهندس زراعي'}</dd>
           {user.phone && <><dt>التليفون</dt><dd>{user.phone}</dd></>}

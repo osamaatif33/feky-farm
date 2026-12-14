@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Empty, ErrorBox, Icon, Modal, PdfButton, Spinner } from '../components/ui.jsx';
 import { fmtDate, money, num, num1, today } from '../lib.js';
+import { PhotoPicker, uploadPhotos } from '../components/photos.jsx';
 
 const CATEGORIES = { seed: 'تقاوي', fertilizer: 'أسمدة', pesticide: 'مبيدات', feed: 'علف', part: 'قطع غيار', other: 'أخرى' };
 const UNITS = ['كجم', 'لتر', 'شيكارة', 'طن', 'قطعة', 'متر', 'علبة', 'ساعة'];
@@ -22,6 +23,7 @@ export function InventoryTab({ farmId, canEdit, onChanged }) {
   const moves = useLoad('/farms/' + farmId + '/movements', [farmId]);
   const [itemForm, setItemForm] = useState(null);
   const [moveForm, setMoveForm] = useState(null);
+  const [movePhotos, setMovePhotos] = useState([]);
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState('');
 
@@ -42,7 +44,11 @@ export function InventoryTab({ farmId, canEdit, onChanged }) {
   const saveMove = async () => {
     setBusy(true); setFormErr('');
     try {
-      await api('/farms/' + farmId + '/movements', { method: 'POST', body: moveForm });
+      const res = await api('/farms/' + farmId + '/movements', { method: 'POST', body: moveForm });
+      if (movePhotos.length) {
+        await uploadPhotos(farmId, 'movement', movePhotos, { refId: res.movement && res.movement._id, date: moveForm.date, title: moveForm.reason || '' });
+        setMovePhotos([]);
+      }
       setMoveForm(null); reload(); moves.reload(); onChanged && onChanged();
     } catch (e) { setFormErr(e.message); } finally { setBusy(false); }
   };
@@ -73,7 +79,7 @@ export function InventoryTab({ farmId, canEdit, onChanged }) {
         <div className="spread" style={{ padding: '12px 14px' }}>
           <h2>الأصناف</h2>
           <div className="row">
-            <button className="btn btn-sm" onClick={() => { setFormErr(''); setMoveForm({ itemId: items[0]?._id || '', type: 'out', quantity: '', date: today(), reason: '' }); }} disabled={items.length === 0}>
+            <button className="btn btn-sm" onClick={() => { setFormErr(''); setMovePhotos([]); setMoveForm({ itemId: items[0]?._id || '', type: 'out', quantity: '', date: today(), reason: '' }); }} disabled={items.length === 0}>
               <Icon name="box" size={15} /> حركة مخزون
             </button>
             <button className="btn btn-main btn-sm" onClick={() => { setFormErr(''); setItemForm({ name: '', category: 'seed', unit: 'كجم', quantity: '', minQuantity: '', unitPrice: '', supplier: '', notes: '' }); }}>
@@ -164,6 +170,7 @@ export function InventoryTab({ farmId, canEdit, onChanged }) {
               <div className="field"><label>التاريخ</label><input type="date" value={moveForm.date} onChange={(e) => setMoveForm({ ...moveForm, date: e.target.value })} /></div>
               <div className="field"><label>السبب</label><input value={moveForm.reason} onChange={(e) => setMoveForm({ ...moveForm, reason: e.target.value })} placeholder="تسميد، رش، صيانة…" /></div>
             </div>
+            <PhotoPicker files={movePhotos} setFiles={setMovePhotos} label="صور الحركة (اختياري)" />
           </>
         )}
       </Modal>

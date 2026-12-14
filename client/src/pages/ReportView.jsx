@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Icon, PdfButton, Spinner } from '../components/ui.jsx';
+import { AuthImage } from '../components/photos.jsx';
 import { EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES, fmtDate, money, num, num1, isoDay } from '../lib.js';
 
 const SECTION_TITLES = {
@@ -290,6 +291,22 @@ function FarmReport({ report, modules, range }) {
             render={(v) => [v.invoiceNo || '—', v.customerName, fmtDate(v.date), money(v.total), v.status === 'paid' ? 'مدفوعة' : 'غير مدفوعة']}
             total={'مدفوع: ' + money(modules.totals.paidTotal) + ' — غير مدفوع: ' + money(modules.totals.unpaidTotal)} />
         </>
+      )}
+
+      {modules && modules.photos && modules.photos.length > 0 && (
+        <div className="rsec">
+          <h2>الصور ({modules.photos.length})</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+            {modules.photos.map((p) => (
+              <div key={p.id}>
+                <AuthImage url={p.url} style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 8, display: 'block' }} />
+                <div style={{ fontSize: 10.5, color: 'var(--soft)', marginTop: 2 }}>
+                  {(p.title || 'صورة') + ' · ' + fmtDate(p.date) + ' · ' + (p.uploaderName || '')}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       <SectionTable title="آخر العمليات" rows={report.activity.slice(0, 25)} empty="لا نشاط"

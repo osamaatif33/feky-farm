@@ -10,7 +10,8 @@ const userSchema = new Schema({
   title: { type: String, default: '' },
   specialty: { type: String, default: '' },
   bio: { type: String, default: '' },
-  active: { type: Boolean, default: true }
+  active: { type: Boolean, default: true },
+  avatar: { data: Buffer, mime: String, updatedAt: Date }
 }, { timestamps: true });
 
 const cropSchema = new Schema({
@@ -111,6 +112,23 @@ const activitySchema = new Schema({
   summary: String,
   at: { type: Date, default: Date.now, index: true }
 });
+
+const photoSchema = new Schema({
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
+  uploader: { type: Schema.Types.ObjectId, ref: 'User' },
+  uploaderName: { type: String, default: '' },
+  uploaderRole: { type: String, default: '' },
+  title: { type: String, default: '' },
+  description: { type: String, default: '' },
+  date: { type: Date, default: Date.now, index: true },
+  kind: { type: String, enum: ['gallery', 'movement', 'visit', 'expense', 'invoice', 'purchase'], default: 'gallery' },
+  refId: { type: Schema.Types.ObjectId },
+  mime: { type: String, default: 'image/jpeg' },
+  size: { type: Number, default: 0 },
+  width: { type: Number, default: 0 },
+  height: { type: Number, default: 0 },
+  data: { type: Buffer, required: true }
+}, { timestamps: true });
 
 const auditSchema = new Schema({
   actor: { type: Schema.Types.ObjectId, ref: 'User' },
@@ -228,3 +246,4 @@ export const Worker = mongoose.model('Worker', workerSchema);
 export const Attendance = mongoose.model('Attendance', attendanceSchema);
 export const PayrollAdj = mongoose.model('PayrollAdj', payrollAdjSchema);
 export const Invoice = mongoose.model('Invoice', invoiceSchema);
+export const Photo = mongoose.model('Photo', photoSchema);

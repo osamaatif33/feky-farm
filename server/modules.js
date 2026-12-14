@@ -55,7 +55,7 @@ export async function payrollFor(models, farmId, month) {
 }
 
 export async function farmModules(models, farmId, from, to) {
-  const { InventoryItem, StockMovement, Purchase, Invoice } = models;
+  const { InventoryItem, StockMovement, Purchase, Invoice, Photo } = models;
   const range = (field) => {
     const q = { farm: farmId };
     if (from || to) {
@@ -65,12 +65,13 @@ export async function farmModules(models, farmId, from, to) {
     }
     return q;
   };
-  const [inventory, movements, purchases, invoices, payroll] = await Promise.all([
+  const [inventory, movements, purchases, invoices, payroll, photos] = await Promise.all([
     InventoryItem.find({ farm: farmId }).sort({ name: 1 }).lean(),
     StockMovement.find(range('date')).sort({ date: -1 }).limit(300).populate('item', 'name unit').populate('engineer', 'name').lean(),
     Purchase.find(range('date')).sort({ date: -1 }).limit(100).lean(),
     Invoice.find(range('date')).sort({ date: -1 }).limit(200).lean(),
-    payrollFor(models, farmId, monthKey())
+    payrollFor(models, farmId, monthKey()),
+    Photo.find({ farm: farmId, ...range('date') }).select('-data').sort({ date: -1 }).limit(200).lean()
   ]);
   const inventoryValue = inventory.reduce((a, i) => a + num(i.quantity) * num(i.unitPrice), 0);
   const lowStock = inventory.filter((i) => num(i.quantity) <= num(i.minQuantity));
@@ -80,11 +81,12 @@ export async function farmModules(models, farmId, from, to) {
   const payrollDue = payroll.reduce((a, p) => a + p.net, 0);
   return {
     inventory, movements, purchases, invoices, payroll,
+    photos: photos.map((p) => ({ id: String(p._id), title: p.title, description: p.description, date: p.date, kind: p.kind, refId: p.refId ? String(p.refId) : null, uploaderName: p.uploaderName, uploaderRole: p.uploaderRole, url: '/api/photos/' + String(p._id) + '/data' })),
     totals: {
       inventoryValue, inventoryCount: inventory.length, lowStockCount: lowStock.length,
       lowStock: lowStock.map((i) => ({ name: i.name, quantity: num(i.quantity), unit: i.unit, minQuantity: num(i.minQuantity) })),
       purchasesTotal, purchasesCount: purchases.length,
-      invoicesCount: invoices.length, paidTotal, unpaidTotal, payrollDue
+      invoicesCount: invoices.length, paidTotal, unpaidTotal, payrollDue, photosCount: photos.length
     }
   };
 }

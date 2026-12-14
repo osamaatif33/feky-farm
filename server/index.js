@@ -9,10 +9,11 @@ import jwt from 'jsonwebtoken';
 import { connectDb } from './db.js';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice } from './models.js';
+import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice, Photo } from './models.js';
 import { mountModules, farmModules } from './modules.js';
+import { mountPhotos } from './photos.js';
 
-const MODELS = { Farm, User, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice };
+const MODELS = { Farm, User, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice, Photo };
 import { seed } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -21,7 +22,7 @@ const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'feky-dev-secret';
 
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '512kb' }));
+app.use(express.json({ limit: '8mb' }));
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -73,7 +74,8 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 
 const publicUser = (u) => ({
   id: String(u._id), name: u.name, email: u.email, role: u.role,
-  phone: u.phone || '', title: u.title || '', specialty: u.specialty || '', bio: u.bio || ''
+  phone: u.phone || '', title: u.title || '', specialty: u.specialty || '', bio: u.bio || '',
+  avatarUrl: u.avatar && u.avatar.data ? '/api/users/' + String(u._id) + '/avatar?v=' + new Date(u.avatar.updatedAt || u.updatedAt || Date.now()).getTime() : null
 });
 
 const signToken = (u) => jwt.sign({ sub: String(u._id) }, JWT_SECRET, { expiresIn: '30d' });
@@ -691,6 +693,7 @@ app.get('/api/audit', authRequired, ownerOnly, wrap(async (req, res) => {
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
 mountModules(app, { wrap, authRequired, farmAccess, ownerOnly, logActivity, audit, models: MODELS });
+mountPhotos(app, { wrap, authRequired, farmAccess, logActivity, models: MODELS });
 
 const dist = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(dist)) {
