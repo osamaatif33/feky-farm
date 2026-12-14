@@ -1,0 +1,334 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
+import { ErrorBox, Icon, PdfButton, Spinner } from '../components/ui.jsx';
+import { EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES, fmtDate, money, num, num1, isoDay } from '../lib.js';
+
+const SECTION_TITLES = {
+  pesticides: 'تقرير المبيدات',
+  warehouse: 'تقرير المخزن',
+  expenses: 'تقرير المصاريف',
+  revenues: 'تقرير الإيرادات',
+  visits: 'تقرير الزيارات'
+};
+
+function RHead({ title, sub }) {
+  return (
+    <div className="rhead">
+      <div>
+        <h1>{title}</h1>
+        <small>{sub}</small>
+      </div>
+      <div style={{ textAlign: 'left' }}>
+        <div style={{ fontWeight: 800, color: 'var(--main)' }}>فيكي أجري تك</div>
+        <small>Feky AgriTech</small>
+      </div>
+    </div>
+  );
+}
+
+function RFoot({ range }) {
+  return (
+    <div className="foot">
+      <span>فيكي أجري تك — نظام إدارة المزارع</span>
+      <span>الفترة: {range.from ? fmtDate(range.from) : 'من البداية'} — {range.to ? fmtDate(range.to) : 'حتى اليوم'}</span>
+    </div>
+  );
+}
+
+export default function ReportView({ kind }) {
+  const { id, section } = useParams();
+  const { user } = useAuth();
+  const ref = useRef(null);
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+
+  const targetId = kind === 'engineer' && id === 'me' ? user.id : id;
+
+  useEffect(() => {
+    const q = new URLSearchParams();
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    const qs = q.toString() ? '?' + q.toString() : '';
+    let url = '';
+    if (kind === 'owner') url = '/reports/owner' + qs;
+    else if (kind === 'engineer') url = '/reports/engineer/' + targetId + qs;
+    else url = '/reports/farm/' + id + qs;
+    setErr('');
+    api(url).then(setData).catch((e) => setErr(e.message));
+  }, [kind, id, from, to, targetId]);
+
+  const filename = useMemo(() => {
+    const base = kind === 'owner' ? 'تقرير-كل-المزارع' : kind === 'engineer' ? 'تقرير-مهندس' : kind === 'section' ? 'تقرير-' + (SECTION_TITLES[section] || 'قسم') : 'تقرير-مزرعة';
+    return base + '-' + isoDay(new Date()) + '.pdf';
+  }, [kind, section]);
+
+  if (err) return <ErrorBox text={err} />;
+  if (!data) return <Spinner />;
+
+  const range = { from: from || null, to: to || null };
+
+  return (
+    <div className="stack">
+      <div className="spread noprint">
+        <div className="row">
+          <Link className="btn btn-sm" to="/reports">رجوع</Link>
+          <h2>{kind === 'owner' ? 'تقرير كل المزارع' : kind === 'engineer' ? 'تقرير المهندس' : kind === 'section' ? SECTION_TITLES[section] : 'تقرير المزرعة'}</h2>
+        </div>
+        <div className="noprint" style={{ alignItems: 'center' }}>
+          <PdfButton targetRef={ref} filename={filename} />
+        </div>
+      </div>
+
+      <div className="card noprint">
+        <div className="formgrid">
+          <div className="field"><label>من تاريخ</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="field"><label>إلى تاريخ</label><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        </div>
+        <div className="row">
+          <button className="btn btn-sm" onClick={() => { const d = new Date(); setFrom(new Date(d.getFullYear(), 0, 1).toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>هذا العام</button>
+          <button className="btn btn-sm" onClick={() => { const d = new Date(); setFrom(new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>هذا الشهر</button>
+          <button className="btn btn-sm" onClick={() => { setFrom(''); setTo(''); }}>كل الفترات</button>
+        </div>
+      </div>
+
+      <div className="report" ref={ref}>
+        {kind === 'owner' && <OwnerReport data={data} range={range} />}
+        {kind === 'farm' && <FarmReport report={data.report} range={range} />}
+        {kind === 'section' && <SectionReport report={data.report} section={section} range={range} />}
+        {kind === 'engineer' && <EngineerReport data={data} range={range} />}
+        <RFoot range={range} />
+      </div>
+    </div>
+  );
+}
+
+function OwnerReport({ data, range }) {
+  const t = data.totals;
+  return (
+    <>
+      <RHead title="تقرير شامل لكل المزارع" sub={'صاحب المزرعة: ' + data.owner.name} />
+      <div className="totals">
+        <div className="stat"><div className="k">الداخل (إيرادات)</div><div className="v good">{money(t.revenue)}</div></div>
+        <div className="stat"><div className="k">الخارج (مصروفات)</div><div className="v bad">{money(t.expenses)}</div></div>
+        <div className="stat"><div className="k">الصافي</div><div className="v">{money(t.net)}</div></div>
+        <div className="stat"><div className="k">المساحة</div><div className="v">{num1(t.area)} فدان</div></div>
+        <div className="stat"><div className="k">تكلفة المبيدات</div><div className="v">{money(t.pesticideCost)}</div></div>
+        <div className="stat"><div className="k">قيمة المخزن</div><div className="v">{money(t.warehouseValue)}</div></div>
+        <div className="stat"><div className="k">عدد الزيارات</div><div className="v">{num(t.visits)}</div></div>
+        <div className="stat"><div className="k">عدد المزارع</div><div className="v">{num(data.farms.length)}</div></div>
+      </div>
+
+      <div className="rsec">
+        <h2>مزرعة بمزرعة</h2>
+        <div className="tablewrap">
+          <table>
+            <thead>
+              <tr><th>المزرعة</th><th>المساحة</th><th>المهندس</th><th>الداخل</th><th>الخارج</th><th>الصافي</th><th>المبيدات</th><th>الزيارات</th><th>قيمة المخزن</th></tr>
+            </thead>
+            <tbody>
+              {data.farms.map((f) => (
+                <tr key={f.id}>
+                  <td>{f.name}</td>
+                  <td>{num1(f.areaFeddan)} فدان</td>
+                  <td>{f.engineers.join('، ') || '—'}</td>
+                  <td>{money(f.revenue)}</td>
+                  <td>{money(f.expenses)}</td>
+                  <td>{money(f.net)}</td>
+                  <td>{money(f.pesticideCost)}</td>
+                  <td>{num(f.visits)}</td>
+                  <td>{money(f.warehouseValue)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>الإجمالي</td><td>{num1(t.area)} فدان</td><td></td>
+                <td>{money(t.revenue)}</td><td>{money(t.expenses)}</td><td>{money(t.net)}</td>
+                <td>{money(t.pesticideCost)}</td><td>{num(t.visits)}</td><td>{money(t.warehouseValue)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div className="rsec">
+        <h2>مين عمل إيه</h2>
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>الاسم</th><th>الدور</th><th>عدد العمليات المسجلة</th><th>آخر عملية</th></tr></thead>
+            <tbody>
+              {data.activityByActor.length === 0 && <tr><td colSpan="4">لا يوجد نشاط</td></tr>}
+              {data.activityByActor.map((a, i) => (
+                <tr key={i}><td>{a.name}</td><td>{a.role === 'owner' ? 'صاحب المزرعة' : 'مهندس'}</td><td>{num(a.count)}</td><td>{fmtDate(a.last)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="rsec">
+        <h2>آخر العمليات</h2>
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>التاريخ</th><th>الشخص</th><th>العملية</th></tr></thead>
+            <tbody>
+              {data.activity.slice(0, 30).map((a, i) => (
+                <tr key={i}><td>{fmtDate(a.at)}</td><td>{a.actorName}</td><td className="wrap">{a.summary}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function FarmReport({ report, range }) {
+  const t = report.totals;
+  const f = report.farm;
+  return (
+    <>
+      <RHead title={'تقرير مزرعة ' + f.name} sub={[f.governorate, f.areaFeddan ? num1(f.areaFeddan) + ' فدان' : '', f.produce].filter(Boolean).join(' · ')} />
+      <div className="totals">
+        <div className="stat"><div className="k">الداخل</div><div className="v good">{money(t.revenue)}</div></div>
+        <div className="stat"><div className="k">الخارج</div><div className="v bad">{money(t.expenses)}</div></div>
+        <div className="stat"><div className="k">الصافي</div><div className="v">{money(t.net)}</div></div>
+        <div className="stat"><div className="k">تكلفة المبيدات</div><div className="v">{money(t.pesticideCost)}</div></div>
+        <div className="stat"><div className="k">قيمة المخزن</div><div className="v">{money(t.warehouseValue)}</div></div>
+        <div className="stat"><div className="k">الزيارات</div><div className="v">{num(t.visits)}</div></div>
+        <div className="stat"><div className="k">ساعات الزيارات</div><div className="v">{num1(t.visitHours)}</div></div>
+        <div className="stat"><div className="k">المهندسون</div><div className="v" style={{ fontSize: 12 }}>{f.engineers.join('، ') || '—'}</div></div>
+      </div>
+
+      <div className="rsec">
+        <h2>بيانات المزرعة</h2>
+        <div className="tablewrap">
+          <table>
+            <tbody>
+              <tr><th>التربة</th><td>{f.soilType || '—'}</td><th>الري</th><td>{f.waterSource || '—'}</td></tr>
+              <tr><th>المحاصيل</th><td colSpan="3" className="wrap">{(f.crops || []).map((c) => c.name + ' (' + num1(c.areaFeddan) + ' فدان)').join('، ') || '—'}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <SectionTable title="المبيدات" rows={report.pesticides} empty="لا مبيدات في الفترة"
+        head={['التاريخ', 'المبيد', 'المادة الفعالة', 'الآفة', 'الجرعة', 'المساحة', 'فترة الأمان', 'الحصاد', 'التكلفة']}
+        render={(p) => [fmtDate(p.applicationDate), p.productName, p.activeIngredient, p.targetPest,
+          (num1(p.doseAmount) + ' ' + p.doseUnit).trim(), num1(p.areaFeddan) + ' فدان',
+          num(p.safetyPeriodDays) + ' يوم', fmtDate(p.harvestDate), money(p.cost)]} />
+
+      <SectionTable title="المخزن" rows={report.warehouse} empty="المخزن فاضي"
+        head={['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'المورد']}
+        render={(w) => [w.name, WAREHOUSE_CATEGORIES[w.category] || w.category, num1(w.quantity) + ' ' + w.unit,
+          money(w.unitPrice), money(Number(w.quantity) * Number(w.unitPrice)), w.supplier || '—']} />
+
+      <SectionTable title="المصاريف" rows={report.expenses} empty="لا مصاريف في الفترة"
+        head={['التاريخ', 'البند', 'الوصف', 'مدفوع لـ', 'المبلغ']}
+        render={(e) => [fmtDate(e.date), EXPENSE_CATEGORIES[e.category] || e.category, e.description, e.paidTo || '—', money(e.amount)]}
+        total={'الإجمالي: ' + money(t.expenses)} />
+
+      <SectionTable title="الإيرادات" rows={report.revenues} empty="لا إيرادات في الفترة"
+        head={['التاريخ', 'المحصول', 'الكمية', 'المشتري', 'المبلغ']}
+        render={(r) => [fmtDate(r.date), r.crop, num1(r.quantity) + ' ' + r.unit, r.buyer || '—', money(r.amount)]}
+        total={'الإجمالي: ' + money(t.revenue)} />
+
+      <SectionTable title="الزيارات" rows={report.visits} empty="لا زيارات في الفترة"
+        head={['التاريخ', 'المهندس', 'الغرض', 'ما تم', 'المدة']}
+        render={(v) => [fmtDate(v.date), v.engineer?.name || '—', v.purpose || '—', v.actions || v.observations || '—', num1(v.durationHours) + ' ساعة']} />
+
+      <SectionTable title="آخر العمليات" rows={report.activity.slice(0, 25)} empty="لا نشاط"
+        head={['التاريخ', 'الشخص', 'العملية']}
+        render={(a) => [fmtDate(a.at), a.actorName, a.summary]} />
+    </>
+  );
+}
+
+function SectionReport({ report, section, range }) {
+  const f = report.farm;
+  const t = report.totals;
+  const map = {
+    pesticides: { title: 'المبيدات', rows: report.pesticides, head: ['التاريخ', 'المبيد', 'المادة الفعالة', 'الآفة', 'الجرعة', 'المساحة', 'فترة الأمان', 'التكلفة'], render: (p) => [fmtDate(p.applicationDate), p.productName, p.activeIngredient, p.targetPest, (num1(p.doseAmount) + ' ' + p.doseUnit).trim(), num1(p.areaFeddan) + ' فدان', num(p.safetyPeriodDays) + ' يوم', money(p.cost)], total: 'إجمالي تكلفة المبيدات: ' + money(t.pesticideCost) },
+    warehouse: { title: 'المخزن', rows: report.warehouse, head: ['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'المورد'], render: (w) => [w.name, WAREHOUSE_CATEGORIES[w.category] || w.category, num1(w.quantity) + ' ' + w.unit, money(w.unitPrice), money(Number(w.quantity) * Number(w.unitPrice)), w.supplier || '—'], total: 'قيمة المخزن: ' + money(t.warehouseValue) },
+    expenses: { title: 'المصاريف', rows: report.expenses, head: ['التاريخ', 'البند', 'الوصف', 'مدفوع لـ', 'المبلغ'], render: (e) => [fmtDate(e.date), EXPENSE_CATEGORIES[e.category] || e.category, e.description, e.paidTo || '—', money(e.amount)], total: 'إجمالي المصاريف: ' + money(t.expenses) },
+    revenues: { title: 'الإيرادات', rows: report.revenues, head: ['التاريخ', 'المحصول', 'الكمية', 'المشتري', 'المبلغ'], render: (r) => [fmtDate(r.date), r.crop, num1(r.quantity) + ' ' + r.unit, r.buyer || '—', money(r.amount)], total: 'إجمالي الإيرادات: ' + money(t.revenue) },
+    visits: { title: 'الزيارات', rows: report.visits, head: ['التاريخ', 'المهندس', 'الغرض', 'ما تم', 'المدة'], render: (v) => [fmtDate(v.date), v.engineer?.name || '—', v.purpose || '—', v.actions || v.observations || '—', num1(v.durationHours) + ' ساعة'], total: 'عدد الزيارات: ' + num(t.visits) }
+  };
+  const cfg = map[section];
+  if (!cfg) return <div className="empty">قسم غير معروف</div>;
+  return (
+    <>
+      <RHead title={SECTION_TITLES[section] + ' — ' + f.name} sub={[f.governorate, f.areaFeddan ? num1(f.areaFeddan) + ' فدان' : ''].filter(Boolean).join(' · ')} />
+      <div className="rsec">
+        <SectionTable title={cfg.title} rows={cfg.rows} head={cfg.head} render={cfg.render} total={cfg.total} empty="لا سجلات في الفترة" />
+      </div>
+    </>
+  );
+}
+
+function EngineerReport({ data, range }) {
+  const t = data.totals;
+  return (
+    <>
+      <RHead title={'تقرير شغل المهندس ' + data.engineer.name} sub={[data.engineer.title, data.engineer.specialty, data.engineer.phone].filter(Boolean).join(' · ')} />
+      <div className="totals">
+        <div className="stat"><div className="k">المزارع المسندة</div><div className="v">{num(t.farms)}</div></div>
+        <div className="stat"><div className="k">الزيارات</div><div className="v">{num(t.visits)}</div></div>
+        <div className="stat"><div className="k">ساعات العمل</div><div className="v">{num1(t.hours)}</div></div>
+        <div className="stat"><div className="k">المبيدات المسجلة</div><div className="v">{num(t.pesticides)}</div></div>
+        <div className="stat"><div className="k">تكلفة المبيدات</div><div className="v">{money(t.pesticideCost)}</div></div>
+        <div className="stat"><div className="k">مصاريف سجلها</div><div className="v">{money(t.expenseTotal)}</div></div>
+        <div className="stat"><div className="k">عدد العمليات</div><div className="v">{num(t.actions)}</div></div>
+      </div>
+
+      <div className="rsec">
+        <h2>المزارع المسندة</h2>
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>المزرعة</th><th>المحافظة</th><th>المساحة</th></tr></thead>
+            <tbody>
+              {data.farms.map((f) => <tr key={f.id}><td>{f.name}</td><td>{f.governorate || '—'}</td><td>{num1(f.areaFeddan)} فدان</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <SectionTable title="الزيارات" rows={data.visits} empty="لا زيارات"
+        head={['التاريخ', 'المزرعة', 'الغرض', 'ما تم', 'المدة']}
+        render={(v) => [fmtDate(v.date), v.farm?.name || '—', v.purpose || '—', v.actions || v.observations || '—', num1(v.durationHours) + ' ساعة']} />
+
+      <SectionTable title="المبيدات المسجلة" rows={data.pesticides} empty="لا مبيدات"
+        head={['التاريخ', 'المزرعة', 'المبيد', 'الجرعة', 'المساحة', 'التكلفة']}
+        render={(p) => [fmtDate(p.applicationDate), p.farm?.name || '—', p.productName, (num1(p.doseAmount) + ' ' + p.doseUnit).trim(), num1(p.areaFeddan) + ' فدان', money(p.cost)]} />
+
+      <SectionTable title="سجل العمليات" rows={data.activity.slice(0, 40)} empty="لا نشاط"
+        head={['التاريخ', 'العملية']}
+        render={(a) => [fmtDate(a.at), a.summary]} />
+    </>
+  );
+}
+
+function SectionTable({ title, rows, head, render, empty, total }) {
+  return (
+    <div className="rsec">
+      <h2>{title}</h2>
+      {(!rows || rows.length === 0) ? <div className="hint">{empty || 'لا بيانات'}</div> : (
+        <div className="tablewrap">
+          <table>
+            <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>{render(r).map((c, j) => <td key={j} className={typeof c === 'string' && c.length > 40 ? 'wrap' : ''}>{c}</td>)}</tr>
+              ))}
+            </tbody>
+            {total && <tfoot><tr><td colSpan={head.length}>{total}</td></tr></tfoot>}
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

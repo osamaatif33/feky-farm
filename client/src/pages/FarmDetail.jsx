@@ -1,0 +1,307 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
+import { Empty, ErrorBox, FormFields, Icon, Modal, Spinner, Stat } from '../components/ui.jsx';
+import { FarmForm } from './Farms.jsx';
+import {
+  CROP_STATUS, ENTRY_FORMS, EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES,
+  fmtDate, money, num, num1, today
+} from '../lib.js';
+
+const TABS = [
+  { key: 'overview', label: 'نظرة عامة' },
+  { key: 'pesticides', label: 'المبيدات' },
+  { key: 'warehouse', label: 'المخزن' },
+  { key: 'expenses', label: 'المصاريف' },
+  { key: 'revenues', label: 'الإيرادات' },
+  { key: 'visits', label: 'الزيارات' },
+  { key: 'activity', label: 'السجل' },
+  { key: 'team', label: 'المهندسون', ownerOnly: true }
+];
+
+export default function FarmDetail() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const [farm, setFarm] = useState(null);
+  const [totals, setTotals] = useState(null);
+  const [canEdit, setCanEdit] = useState(false);
+  const [err, setErr] = useState('');
+  const [tab, setTab] = useState('overview');
+  const [items, setItems] = useState([]);
+  const [loadingItems, setLoadingItems] = useState(false);
+  const [form, setForm] = useState(null);
+  const [values, setValues] = useState({});
+  const [saveErr, setSaveErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [editFarm, setEditFarm] = useState(false);
+  const [team, setTeam] = useState(null);
+
+  const loadFarm = () => api('/farms/' + id).then((d) => {
+    setFarm(d.farm); setTotals(d.totals); setCanEdit(d.canEdit);
+  }).catch((e) => setErr(e.message));
+
+  useEffect(() => { loadFarm(); }, [id]);
+
+  useEffect(() => {
+    if (tab === 'overview' || tab === 'team') return;
+    setLoadingItems(true);
+    api('/farms/' + id + '/' + tab).then((d) => setItems(d.items || [])).catch((e) => setErr(e.message)).finally(() => setLoadingItems(false));
+  }, [tab, id]);
+
+  useEffect(() => {
+    if (tab !== 'team') return;
+    api('/team/engineers').then(setTeam).catch((e) => setErr(e.message));
+  }, [tab]);
+
+  const tabs = useMemo(() => TABS.filter((t) => !t.ownerOnly || user.role === 'owner'), [user.role]);
+
+  function openForm(kind) {
+    const cfg = ENTRY_FORMS[kind];
+    const init = {};
+    for (const f of cfg.fields) init[f.name] = f.type === 'date' ? today() : f.type === 'select' ? f.options[0] : '';
+    if (kind === 'pesticides') init.doseUnit = 'لتر/فدان';
+    setValues(init);
+    setSaveErr('');
+    setForm(kind);
+  }
+
+  async function saveEntry() {
+    setBusy(true); setSaveErr('');
+    try {
+      await api('/farms/' + id + '/' + form, { method: 'POST', body: values });
+      setForm(null);
+      const d = await api('/farms/' + id + '/' + form);
+      setItems(d.items || []);
+      loadFarm();
+    } catch (e) {
+      setSaveErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeEntry(kind, itemId) {
+    if (!confirm('حذف السجل نهائياً؟')) return;
+    try {
+      await api('/' + kind + '/' + itemId, { method: 'DELETE' });
+      const d = await api('/farms/' + id + '/' + kind);
+      setItems(d.items || []);
+      loadFarm();
+    } catch (e) { alert(e.message); }
+  }
+
+  async function assign(engineerId) {
+    try {
+      await api('/farms/' + id + '/engineers', { method: 'POST', body: { engineerId } });
+      await loadFarm();
+      const t = await api('/team/engineers');
+      setTeam(t);
+    } catch (e) { alert(e.message); }
+  }
+
+  async function unassign(engineerId) {
+    try {
+      await api('/farms/' + id + '/engineers/' + engineerId, { method: 'DELETE' });
+      await loadFarm();
+      const t = await api('/team/engineers');
+      setTeam(t);
+    } catch (e) { alert(e.message); }
+  }
+
+  if (err) return <ErrorBox text={err} />;
+  if (!farm || !totals) return <Spinner />;
+
+  return (
+    <div className="stack">
+      <div className="card">
+        <div className="spread">
+          <div>
+            <h2>{farm.name}</h2>
+            <small>{[farm.governorate, farm.areaFeddan ? num1(farm.areaFeddan) + ' فدان' : '', farm.soilType, farm.waterSource].filter(Boolean).join(' · ')}</small>
+          </div>
+          <div className="row">
+            <Link className="btn btn-sm" to={'/reports/farm/' + id}><Icon name="chart" size={15} /> تقرير المزرعة</Link>
+            {canEdit && <button className="btn btn-sm" onClick={() => setEditFarm(true)}><Icon name="edit" size={15} /> تعديل</button>}
+          </div>
+        </div>
+        <div className="grid stats" style={{ marginTop: 12 }}>
+          <Stat label="إيرادات" value={money(totals.revenue)} tone="good" small />
+          <Stat label="مصروفات" value={money(totals.expenses)} tone="bad" small />
+          <Stat label="صافي" value={money(totals.revenue - totals.expenses)} tone={totals.revenue - totals.expenses >= 0 ? 'good' : 'bad'} small />
+          <Stat label="تكلفة المبيدات" value={money(totals.pesticideCost)} small />
+          <Stat label="قيمة المخزن" value={money(totals.warehouseValue)} small />
+          <Stat label="الزيارات" value={num(totals.visits)} small />
+        </div>
+      </div>
+
+      <div className="tabs">
+        {tabs.map((t) => (
+          <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>{t.label}</button>
+        ))}
+      </div>
+
+      {tab === 'overview' && (
+        <div className="stack">
+          <div className="card">
+            <h2 style={{ marginBottom: 8 }}>عن المزرعة</h2>
+            <dl className="kv">
+              <dt>الوصف</dt><dd style={{ fontWeight: 400 }}>{farm.description || '—'}</dd>
+              <dt>تنتج</dt><dd>{farm.produce || '—'}</dd>
+              <dt>سنة الإنشاء</dt><dd>{farm.establishedYear || '—'}</dd>
+              <dt>ملاحظات</dt><dd style={{ fontWeight: 400 }}>{farm.notes || '—'}</dd>
+            </dl>
+          </div>
+          <div className="card pad0">
+            <div className="cardhead" style={{ padding: '12px 14px 0' }}><h2>المحاصيل</h2></div>
+            {(!farm.crops || farm.crops.length === 0) ? <Empty text="لا محاصيل مسجلة" /> : (
+              <div className="tablewrap">
+                <table>
+                  <thead><tr><th>المحصول</th><th>المساحة</th><th>الزراعة</th><th>حصاد متوقع</th><th>الحالة</th></tr></thead>
+                  <tbody>
+                    {farm.crops.map((c, i) => (
+                      <tr key={i}>
+                        <td>{c.name}</td><td>{num1(c.areaFeddan)} فدان</td>
+                        <td>{fmtDate(c.plantingDate)}</td><td>{fmtDate(c.expectedHarvestDate)}</td>
+                        <td><span className="chip main">{CROP_STATUS[c.status] || '—'}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {['pesticides', 'warehouse', 'expenses', 'revenues', 'visits'].includes(tab) && (
+        <div className="card pad0">
+          <div className="spread" style={{ padding: '12px 14px' }}>
+            <h2>{tabs.find((t) => t.key === tab)?.label}</h2>
+            <div className="row">
+              <Link className="btn btn-sm" to={'/reports/farm/' + id + '/' + tab}>تقرير القسم</Link>
+              <button className="btn btn-main btn-sm" onClick={() => openForm(tab)}><Icon name="plus" size={15} /> إضافة</button>
+            </div>
+          </div>
+          {loadingItems ? <Spinner /> : items.length === 0 ? <Empty text="لا توجد سجلات" /> : (
+            <div className="list">
+              {items.map((it) => <EntryRow key={it._id} kind={tab} item={it} onDelete={user.role === 'owner' ? () => removeEntry(tab, it._id) : null} />)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'activity' && (
+        <div className="card pad0">
+          <div className="cardhead" style={{ padding: '12px 14px 0' }}>
+            <h2>سجل النشاط</h2><small>سجل غير قابل للتعديل</small>
+          </div>
+          {loadingItems ? <Spinner /> : items.length === 0 ? <Empty /> : (
+            <div className="list">
+              {items.map((a) => (
+                <div key={a._id} className="list-item">
+                  <div>
+                    <div className="main-txt" style={{ fontSize: 13 }}>{a.summary}</div>
+                    <div className="sub">{a.actorName} · {a.actorRole === 'owner' ? 'صاحب المزرعة' : 'مهندس'} · {fmtDate(a.at)}</div>
+                  </div>
+                  <span className="chip">{a.action === 'create' ? 'إضافة' : a.action === 'update' ? 'تعديل' : 'حذف'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'team' && (
+        <div className="stack">
+          <div className="card">
+            <h2 style={{ marginBottom: 8 }}>المهندسون المسندون لهذه المزرعة</h2>
+            {farm.engineers?.length === 0 && <Empty text="لا يوجد مهندس مسند" />}
+            <div className="list">
+              {(farm.engineers || []).map((e) => (
+                <div key={e._id} className="list-item">
+                  <div>
+                    <div className="main-txt">{e.name}</div>
+                    <div className="sub">{[e.title, e.specialty, e.phone].filter(Boolean).join(' · ')}</div>
+                  </div>
+                  <button className="btn btn-danger btn-sm" onClick={() => unassign(e._id)}>إزالة</button>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="card">
+            <h2 style={{ marginBottom: 8 }}>إسناد مهندس</h2>
+            <div className="field">
+              <label>اختر مهندساً</label>
+              <select defaultValue="" onChange={(e) => { if (e.target.value) assign(e.target.value); }}>
+                <option value="">— اختر —</option>
+                {(team?.engineers || []).filter((e) => !(farm.engineers || []).some((x) => x._id === e.id)).map((e) => (
+                  <option key={e.id} value={e.id}>{e.name} — {e.specialty || 'مهندس زراعي'}</option>
+                ))}
+              </select>
+            </div>
+            <p className="hint">المهندس يرى فقط المزارع المسندة إليه.</p>
+          </div>
+        </div>
+      )}
+
+      <Modal open={!!form} title={form ? ENTRY_FORMS[form].title : ''} onClose={() => setForm(null)}
+        footer={<>
+          <button className="btn btn-main" onClick={saveEntry} disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
+          <button className="btn" onClick={() => setForm(null)}>إلغاء</button>
+        </>}>
+        {saveErr && <div className="err">{saveErr}</div>}
+        {form && <FormFields fields={ENTRY_FORMS[form].fields} values={values} onChange={(k, v) => setValues((s) => ({ ...s, [k]: v }))} />}
+      </Modal>
+
+      <FarmForm open={editFarm} initial={{ id, ...farm }} onClose={() => setEditFarm(false)} onSaved={loadFarm} />
+    </div>
+  );
+}
+
+function EntryRow({ kind, item, onDelete }) {
+  let title = '';
+  let sub = '';
+  let amount = null;
+  let tone = '';
+  let date = '';
+
+  if (kind === 'pesticides') {
+    title = item.productName;
+    sub = [item.activeIngredient, item.targetPest, item.doseAmount ? num1(item.doseAmount) + ' ' + item.doseUnit : '', item.areaFeddan ? num1(item.areaFeddan) + ' فدان' : '', item.safetyPeriodDays ? 'أمان ' + num(item.safetyPeriodDays) + ' يوم' : ''].filter(Boolean).join(' · ');
+    amount = money(item.cost); date = item.applicationDate;
+  } else if (kind === 'warehouse') {
+    title = item.name;
+    sub = [WAREHOUSE_CATEGORIES[item.category], item.supplier].filter(Boolean).join(' · ');
+    amount = num1(item.quantity) + ' ' + item.unit;
+    date = item.updatedAt;
+  } else if (kind === 'expenses') {
+    title = item.description;
+    sub = [EXPENSE_CATEGORIES[item.category], item.paidTo].filter(Boolean).join(' · ');
+    amount = money(item.amount); tone = 'neg'; date = item.date;
+  } else if (kind === 'revenues') {
+    title = item.crop;
+    sub = [item.buyer, item.quantity ? num1(item.quantity) + ' ' + item.unit : ''].filter(Boolean).join(' · ');
+    amount = money(item.amount); tone = 'pos'; date = item.date;
+  } else {
+    title = item.purpose || 'زيارة';
+    sub = [item.engineer?.name, item.durationHours ? num1(item.durationHours) + ' ساعة' : '', item.observations].filter(Boolean).join(' · ');
+    date = item.date;
+  }
+
+  const low = kind === 'warehouse' && Number(item.quantity) <= Number(item.minQuantity);
+
+  return (
+    <div className="list-item">
+      <div style={{ minWidth: 0 }}>
+        <div className="main-txt">{title} {low && <span className="chip bad">تحت الحد</span>}</div>
+        <div className="sub" style={{ maxWidth: 520 }}>{sub}</div>
+        <div className="sub">{fmtDate(date)}</div>
+      </div>
+      <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+        {amount && <div className={'amount ' + tone}>{amount}</div>}
+        {onDelete && <button className="iconbtn" title="حذف" onClick={onDelete}><Icon name="trash" size={14} /></button>}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,681 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { connectDb } from './db.js';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit } from './models.js';
+import { seed } from './seed.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'feky-dev-secret';
+
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '512kb' }));
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      imgSrc: ["'self'", 'data:', 'blob:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'self'"]
+    }
+  },
+  crossOriginEmbedderPolicy: false,
+  referrerPolicy: { policy: 'no-referrer' }
+}));
+
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    let ok = ALLOWED_ORIGINS.includes(origin);
+    if (!ok) {
+      try { ok = new URL(origin).host === req.headers.host; } catch { ok = false; }
+    }
+    if (!ok) return res.status(403).json({ error: 'مصدر الطلب غير مسموح' });
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'محاولات دخول كثيرة جداً، حاول بعد ١٥ دقيقة' }
+});
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 300, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'طلبات كثيرة جداً، حاول بعد قليل' }
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api', apiLimiter);
+
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+const publicUser = (u) => ({
+  id: String(u._id), name: u.name, email: u.email, role: u.role,
+  phone: u.phone || '', title: u.title || '', specialty: u.specialty || '', bio: u.bio || ''
+});
+
+const signToken = (u) => jwt.sign({ sub: String(u._id) }, JWT_SECRET, { expiresIn: '30d' });
+
+const authRequired = wrap(async (req, res, next) => {
+  const header = req.headers.authorization || '';
+  const t = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!t) return res.status(401).json({ error: 'مطلوب تسجيل الدخول' });
+  let payload;
+  try { payload = jwt.verify(t, JWT_SECRET); } catch { return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' }); }
+  const user = await User.findById(payload.sub);
+  if (!user || user.active === false) return res.status(401).json({ error: 'الحساب غير متاح' });
+  req.user = user;
+  next();
+});
+
+const ownerOnly = (req, res, next) => {
+  if (req.user.role !== 'owner') return res.status(403).json({ error: 'هذه العملية لصاحب المزرعة فقط' });
+  next();
+};
+
+async function audit(req, action, detail, actor) {
+  try {
+    await Audit.create({
+      actor: actor ? actor._id : undefined,
+      actorName: actor ? actor.name : '',
+      action,
+      detail: String(detail || '').slice(0, 500),
+      ip: String(req.ip || '').slice(0, 60),
+      ua: String(req.headers['user-agent'] || '').slice(0, 200)
+    });
+  } catch (e) {
+    console.error('[audit]', e.message);
+  }
+}
+
+async function logActivity(req, farmId, action, entity, summary) {
+  await Activity.create({
+    farm: farmId || null,
+    actor: req.user._id,
+    actorName: req.user.name,
+    actorRole: req.user.role,
+    action, entity, summary
+  });
+}
+
+const farmAccess = wrap(async (req, res, next) => {
+  const id = req.params.farmId || req.params.id;
+  if (!mongoose.isValidObjectId(id)) return res.status(400).json({ error: 'معرّف المزرعة غير صحيح' });
+  const farm = await Farm.findById(id).populate('engineers', 'name email title specialty phone');
+  if (!farm) return res.status(404).json({ error: 'المزرعة غير موجودة' });
+  const isOwner = String(farm.owner) === String(req.user._id);
+  const isEngineer = farm.engineers.some((e) => String(e._id) === String(req.user._id));
+  if (!isOwner && !isEngineer) return res.status(403).json({ error: 'لا تملك صلاحية على هذه المزرعة' });
+  req.farm = farm;
+  req.isFarmOwner = isOwner;
+  next();
+});
+
+const NUMBER_FIELDS = {
+  pesticides: ['doseAmount', 'areaFeddan', 'safetyPeriodDays', 'cost'],
+  warehouse: ['quantity', 'minQuantity', 'unitPrice'],
+  expenses: ['amount'],
+  revenues: ['quantity', 'unitPrice', 'amount'],
+  visits: ['durationHours']
+};
+const DATE_FIELDS = {
+  pesticides: ['applicationDate', 'harvestDate'],
+  warehouse: [],
+  expenses: ['date'],
+  revenues: ['date'],
+  visits: ['date', 'nextVisitDate']
+};
+
+const pick = (body, fields) => {
+  const out = {};
+  for (const f of fields) {
+    if (body[f] === undefined || body[f] === null || body[f] === '') continue;
+    let v = body[f];
+    if (typeof v === 'string') {
+      v = v.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 2000);
+      if (!v) continue;
+    }
+    out[f] = v;
+  }
+  return out;
+};
+
+function validateEntry(kind, data) {
+  for (const f of NUMBER_FIELDS[kind] || []) {
+    if (data[f] === undefined) continue;
+    const n = Number(data[f]);
+    if (!Number.isFinite(n) || n < 0 || n > 1e9) return 'قيمة غير صحيحة في الحقل: ' + f;
+    data[f] = n;
+  }
+  for (const f of DATE_FIELDS[kind] || []) {
+    if (data[f] === undefined) continue;
+    const d = new Date(data[f]);
+    if (Number.isNaN(d.getTime())) return 'تاريخ غير صحيح في الحقل: ' + f;
+    data[f] = d;
+  }
+  return null;
+}
+
+const ENTRIES = {
+  pesticides: {
+    model: Pesticide, entity: 'pesticide', label: 'مبيد', dateField: 'applicationDate',
+    fields: ['productName', 'activeIngredient', 'targetPest', 'doseAmount', 'doseUnit', 'areaFeddan', 'safetyPeriodDays', 'applicationDate', 'harvestDate', 'cost', 'notes'],
+    required: ['productName', 'applicationDate'],
+    describe: (d) => d.productName,
+    name: (d) => d.productName
+  },
+  warehouse: {
+    model: WarehouseItem, entity: 'warehouse', label: 'صنف مخزن', dateField: 'createdAt',
+    fields: ['name', 'category', 'quantity', 'unit', 'minQuantity', 'unitPrice', 'supplier', 'notes'],
+    required: ['name'],
+    describe: (d) => d.name,
+    name: (d) => d.name
+  },
+  expenses: {
+    model: Expense, entity: 'expense', label: 'مصروف', dateField: 'date',
+    fields: ['date', 'category', 'description', 'amount', 'paidTo'],
+    required: ['date', 'description', 'amount'],
+    describe: (d) => d.description,
+    name: (d) => d.description
+  },
+  revenues: {
+    model: Revenue, entity: 'revenue', label: 'إيراد', dateField: 'date',
+    fields: ['date', 'crop', 'quantity', 'unit', 'unitPrice', 'amount', 'buyer'],
+    required: ['date', 'crop', 'amount'],
+    describe: (d) => d.crop,
+    name: (d) => d.crop
+  },
+  visits: {
+    model: Visit, entity: 'visit', label: 'زيارة', dateField: 'date',
+    fields: ['date', 'purpose', 'observations', 'actions', 'recommendations', 'durationHours', 'nextVisitDate'],
+    required: ['date'],
+    describe: (d) => d.purpose || 'زيارة ميدانية',
+    name: (d) => d.purpose || 'زيارة'
+  }
+};
+
+const dateRange = (field, from, to) => {
+  const q = {};
+  if (from || to) {
+    q[field] = {};
+    if (from) q[field].$gte = new Date(from);
+    if (to) q[field].$lte = new Date(to);
+  }
+  return q;
+};
+
+for (const [kind, cfg] of Object.entries(ENTRIES)) {
+  app.get('/api/farms/:farmId/' + kind, authRequired, farmAccess, wrap(async (req, res) => {
+    const q = { farm: req.farm._id, ...dateRange(cfg.dateField, req.query.from, req.query.to) };
+    const items = await cfg.model.find(q).sort({ [cfg.dateField]: -1 }).limit(500).lean();
+    res.json({ items });
+  }));
+
+  app.post('/api/farms/:farmId/' + kind, authRequired, farmAccess, wrap(async (req, res) => {
+    const data = pick(req.body, cfg.fields);
+    for (const r of cfg.required) {
+      if (data[r] === undefined) return res.status(400).json({ error: 'الحقل المطلوب ناقص: ' + r });
+    }
+    const bad = validateEntry(kind, data);
+    if (bad) return res.status(400).json({ error: bad });
+    const doc = { farm: req.farm._id, createdBy: req.user._id, ...data };
+    if (kind === 'pesticides') doc.engineer = req.user.role === 'engineer' ? req.user._id : (req.body.engineer || undefined);
+    if (kind === 'visits') doc.engineer = req.user.role === 'engineer' ? req.user._id : (req.body.engineer || undefined);
+    if (kind === 'warehouse') doc.updatedBy = req.user._id;
+    const created = await cfg.model.create(doc);
+    await logActivity(req, req.farm._id, 'create', cfg.entity, cfg.label + ': ' + cfg.describe(created));
+    res.status(201).json({ item: created });
+  }));
+
+  app.put('/api/' + kind + '/:id', authRequired, wrap(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'معرّف غير صحيح' });
+    const entry = await cfg.model.findById(req.params.id);
+    if (!entry) return res.status(404).json({ error: 'السجل غير موجود' });
+    const farm = await Farm.findById(entry.farm);
+    if (!farm) return res.status(404).json({ error: 'المزرعة غير موجودة' });
+    const isOwner = String(farm.owner) === String(req.user._id);
+    const isEngineer = farm.engineers.some((e) => String(e) === String(req.user._id));
+    if (!isOwner && !isEngineer) return res.status(403).json({ error: 'لا تملك صلاحية على هذا السجل' });
+    const data = pick(req.body, cfg.fields);
+    const bad = validateEntry(kind, data);
+    if (bad) return res.status(400).json({ error: bad });
+    Object.assign(entry, data);
+    if (kind === 'warehouse') entry.updatedBy = req.user._id;
+    await entry.save();
+    await logActivity(req, farm._id, 'update', cfg.entity, cfg.label + ': تعديل ' + cfg.name(entry));
+    res.json({ item: entry });
+  }));
+
+  app.delete('/api/' + kind + '/:id', authRequired, wrap(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'معرّف غير صحيح' });
+    const entry = await cfg.model.findById(req.params.id);
+    if (!entry) return res.status(404).json({ error: 'السجل غير موجود' });
+    const farm = await Farm.findById(entry.farm);
+    if (!farm) return res.status(404).json({ error: 'المزرعة غير موجودة' });
+    const isOwner = String(farm.owner) === String(req.user._id);
+    if (!isOwner) return res.status(403).json({ error: 'الحذف لصاحب المزرعة فقط' });
+    await entry.deleteOne();
+    await logActivity(req, farm._id, 'delete', cfg.entity, cfg.label + ': حذف ' + cfg.name(entry));
+    await audit(req, 'delete_entry', cfg.entity + ': ' + cfg.name(entry), req.user);
+    res.json({ ok: true });
+  }));
+}
+
+app.post('/api/auth/login', wrap(async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!email || !password) return res.status(400).json({ error: 'أدخل البريد وكلمة المرور' });
+  const user = await User.findOne({ email });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    await audit(req, 'login_failed', email, user || null);
+    return res.status(401).json({ error: 'البريد أو كلمة المرور غير صحيحة' });
+  }
+  if (user.active === false) return res.status(403).json({ error: 'الحساب موقوف' });
+  await audit(req, 'login_success', email, user);
+  res.json({ token: signToken(user), user: publicUser(user) });
+}));
+
+app.get('/api/auth/me', authRequired, (req, res) => res.json({ user: publicUser(req.user) }));
+
+app.post('/api/auth/password', authRequired, wrap(async (req, res) => {
+  const current = String(req.body.currentPassword || '');
+  const next = String(req.body.newPassword || '');
+  if (next.length < 6) return res.status(400).json({ error: 'كلمة المرور الجديدة ٦ أحرف على الأقل' });
+  if (!(await bcrypt.compare(current, req.user.passwordHash))) return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
+  req.user.passwordHash = await bcrypt.hash(next, 12);
+  await req.user.save();
+  await audit(req, 'password_changed', '', req.user);
+  res.json({ ok: true });
+}));
+
+app.get('/api/farms', authRequired, wrap(async (req, res) => {
+  const filter = req.user.role === 'owner' ? { owner: req.user._id } : { engineers: req.user._id };
+  const farms = await Farm.find(filter).populate('engineers', 'name title').sort({ createdAt: -1 }).lean();
+  const ids = farms.map((f) => f._id);
+  const [exp, rev, vis] = await Promise.all([
+    Expense.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
+    Revenue.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
+    Visit.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: '$farm', count: { $sum: 1 }, last: { $max: '$date' } } }])
+  ]);
+  const map = (arr, key) => Object.fromEntries(arr.map((r) => [String(r._id), r[key]]));
+  const expMap = map(exp, 'total'), revMap = map(rev, 'total'), visMap = Object.fromEntries(vis.map((r) => [String(r._id), r]));
+  res.json({
+    farms: farms.map((f) => ({
+      ...f,
+      stats: {
+        expenses: expMap[String(f._id)] || 0,
+        revenue: revMap[String(f._id)] || 0,
+        visits: (visMap[String(f._id)] || {}).count || 0,
+        lastVisit: (visMap[String(f._id)] || {}).last || null
+      }
+    }))
+  });
+}));
+
+app.post('/api/farms', authRequired, ownerOnly, wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'اسم المزرعة مطلوب' });
+  const farm = await Farm.create({
+    name,
+    owner: req.user._id,
+    governorate: req.body.governorate || '',
+    areaFeddan: Number(req.body.areaFeddan) || 0,
+    soilType: req.body.soilType || '',
+    waterSource: req.body.waterSource || '',
+    establishedYear: Number(req.body.establishedYear) || undefined,
+    description: req.body.description || '',
+    produce: req.body.produce || '',
+    notes: req.body.notes || '',
+    crops: Array.isArray(req.body.crops) ? req.body.crops.slice(0, 20) : [],
+    engineers: Array.isArray(req.body.engineers) ? req.body.engineers.filter((x) => mongoose.isValidObjectId(x)) : []
+  });
+  await logActivity(req, farm._id, 'create', 'farm', 'أنشأ مزرعة ' + farm.name);
+  res.status(201).json({ farm });
+}));
+
+app.get('/api/farms/:id', authRequired, farmAccess, wrap(async (req, res) => {
+  const farm = await Farm.findById(req.farm._id).populate('engineers', 'name email title specialty phone').populate('owner', 'name email phone').lean();
+  const id = farm._id;
+  const [exp, rev, visits, pest, stock] = await Promise.all([
+    Expense.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+    Revenue.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+    Visit.countDocuments({ farm: id }),
+    Pesticide.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$cost' } } }]),
+    WarehouseItem.aggregate([{ $match: { farm: id } }, { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }])
+  ]);
+  res.json({
+    farm,
+    canEdit: req.isFarmOwner,
+    totals: {
+      expenses: (exp[0] || {}).total || 0,
+      revenue: (rev[0] || {}).total || 0,
+      visits: visits || 0,
+      pesticideCost: (pest[0] || {}).total || 0,
+      warehouseValue: (stock[0] || {}).value || 0,
+      warehouseCount: (stock[0] || {}).count || 0
+    }
+  });
+}));
+
+app.put('/api/farms/:id', authRequired, farmAccess, ownerOnly, wrap(async (req, res) => {
+  const fields = ['name', 'governorate', 'soilType', 'waterSource', 'description', 'produce', 'notes'];
+  const data = pick(req.body, fields);
+  if (req.body.areaFeddan !== undefined) data.areaFeddan = Number(req.body.areaFeddan) || 0;
+  if (req.body.establishedYear !== undefined) data.establishedYear = Number(req.body.establishedYear) || undefined;
+  if (Array.isArray(req.body.crops)) data.crops = req.body.crops.slice(0, 20);
+  Object.assign(req.farm, data);
+  await req.farm.save();
+  await logActivity(req, req.farm._id, 'update', 'farm', 'عدّل بيانات مزرعة ' + req.farm.name);
+  res.json({ farm: req.farm });
+}));
+
+app.delete('/api/farms/:id', authRequired, farmAccess, ownerOnly, wrap(async (req, res) => {
+  const id = req.farm._id;
+  await Promise.all([
+    Pesticide.deleteMany({ farm: id }), WarehouseItem.deleteMany({ farm: id }),
+    Expense.deleteMany({ farm: id }), Revenue.deleteMany({ farm: id }), Visit.deleteMany({ farm: id })
+  ]);
+  await audit(req, 'farm_deleted', req.farm.name, req.user);
+  await req.farm.deleteOne();
+  res.json({ ok: true });
+}));
+
+app.post('/api/farms/:id/engineers', authRequired, farmAccess, ownerOnly, wrap(async (req, res) => {
+  const engineerId = req.body.engineerId;
+  if (!mongoose.isValidObjectId(engineerId)) return res.status(400).json({ error: 'اختر مهندساً صحيحاً' });
+  const engineer = await User.findOne({ _id: engineerId, role: 'engineer' });
+  if (!engineer) return res.status(404).json({ error: 'المهندس غير موجود' });
+  if (!req.farm.engineers.some((e) => String(e._id) === String(engineerId))) {
+    req.farm.engineers.push(engineer._id);
+    await req.farm.save();
+    await logActivity(req, req.farm._id, 'create', 'assignment', 'أسند مزرعة ' + req.farm.name + ' إلى ' + engineer.name);
+    await audit(req, 'engineer_assigned', engineer.email + ' -> ' + req.farm.name, req.user);
+  }
+  res.json({ farm: req.farm });
+}));
+
+app.delete('/api/farms/:id/engineers/:engineerId', authRequired, farmAccess, ownerOnly, wrap(async (req, res) => {
+  const engineer = await User.findById(req.params.engineerId);
+  req.farm.engineers = req.farm.engineers.filter((e) => String(e._id) !== String(req.params.engineerId));
+  await req.farm.save();
+  await logActivity(req, req.farm._id, 'delete', 'assignment', 'أزال إسناد مزرعة ' + req.farm.name + (engineer ? ' من ' + engineer.name : ''));
+  await audit(req, 'engineer_unassigned', (engineer ? engineer.email : '') + ' x ' + req.farm.name, req.user);
+  res.json({ farm: req.farm });
+}));
+
+app.get('/api/farms/:id/activity', authRequired, farmAccess, wrap(async (req, res) => {
+  const items = await Activity.find({ farm: req.farm._id }).sort({ at: -1 }).limit(200).lean();
+  res.json({ items });
+}));
+
+app.get('/api/team/engineers', authRequired, ownerOnly, wrap(async (req, res) => {
+  const engineers = await User.find({ role: 'engineer' }).sort({ createdAt: 1 }).lean();
+  const farms = await Farm.find({ owner: req.user._id }).select('name engineers').lean();
+  res.json({
+    engineers: engineers.map((e) => ({
+      ...publicUser(e),
+      active: e.active !== false,
+      farms: farms.filter((f) => (f.engineers || []).some((x) => String(x) === String(e._id))).map((f) => ({ id: String(f._id), name: f.name }))
+    })),
+    farms: farms.map((f) => ({ id: String(f._id), name: f.name, engineers: (f.engineers || []).map(String) }))
+  });
+}));
+
+app.post('/api/team/engineers', authRequired, ownerOnly, wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!name || !email) return res.status(400).json({ error: 'الاسم والبريد مطلوبان' });
+  if (password.length < 6) return res.status(400).json({ error: 'كلمة المرور ٦ أحرف على الأقل' });
+  if (await User.findOne({ email })) return res.status(409).json({ error: 'البريد مستخدم بالفعل' });
+  const engineer = await User.create({
+    name, email, role: 'engineer',
+    passwordHash: await bcrypt.hash(password, 12),
+    phone: req.body.phone || '', title: req.body.title || 'مهندس زراعي',
+    specialty: req.body.specialty || '', bio: req.body.bio || ''
+  });
+  await logActivity(req, null, 'create', 'engineer', 'أضاف المهندس ' + engineer.name);
+  await audit(req, 'engineer_created', engineer.email, req.user);
+  res.status(201).json({ engineer: publicUser(engineer) });
+}));
+
+app.put('/api/team/engineers/:id', authRequired, ownerOnly, wrap(async (req, res) => {
+  const engineer = await User.findOne({ _id: req.params.id, role: 'engineer' });
+  if (!engineer) return res.status(404).json({ error: 'المهندس غير موجود' });
+  for (const f of ['name', 'phone', 'title', 'specialty', 'bio']) if (req.body[f] !== undefined) engineer[f] = req.body[f];
+  if (req.body.active !== undefined) engineer.active = !!req.body.active;
+  if (req.body.password) engineer.passwordHash = await bcrypt.hash(String(req.body.password), 12);
+  await engineer.save();
+  await logActivity(req, null, 'update', 'engineer', 'حدّث بيانات المهندس ' + engineer.name);
+  res.json({ engineer: publicUser(engineer) });
+}));
+
+app.get('/api/engineer/me', authRequired, wrap(async (req, res) => {
+  if (req.user.role !== 'engineer') return res.status(400).json({ error: 'هذه الصفحة للمهندسين فقط' });
+  const farms = await Farm.find({ engineers: req.user._id }).populate('owner', 'name').lean();
+  const farmIds = farms.map((f) => f._id);
+  const [visits, pesticides, activity, expenses] = await Promise.all([
+    Visit.find({ farm: { $in: farmIds }, engineer: req.user._id }).sort({ date: -1 }).limit(100).populate('farm', 'name').lean(),
+    Pesticide.find({ farm: { $in: farmIds }, engineer: req.user._id }).sort({ applicationDate: -1 }).limit(100).populate('farm', 'name').lean(),
+    Activity.find({ actor: req.user._id }).sort({ at: -1 }).limit(100).lean(),
+    Expense.find({ farm: { $in: farmIds }, createdBy: req.user._id }).sort({ date: -1 }).limit(100).populate('farm', 'name').lean()
+  ]);
+  const hours = visits.reduce((a, v) => a + (Number(v.durationHours) || 0), 0);
+  res.json({
+    profile: publicUser(req.user),
+    farms,
+    visits, pesticides, activity, expenses,
+    stats: {
+      farms: farms.length,
+      visits: visits.length,
+      hours: Math.round(hours * 10) / 10,
+      pesticides: pesticides.length,
+      expensesLogged: expenses.length,
+      expenseTotal: expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0),
+      lastVisit: visits[0] ? visits[0].date : null
+    }
+  });
+}));
+
+async function farmReport(farm, from, to) {
+  const [pesticides, warehouse, expenses, revenues, visits, activity] = await Promise.all([
+    Pesticide.find({ farm: farm._id, ...dateRange('applicationDate', from, to) }).sort({ applicationDate: -1 }).lean(),
+    WarehouseItem.find({ farm: farm._id }).sort({ name: 1 }).lean(),
+    Expense.find({ farm: farm._id, ...dateRange('date', from, to) }).sort({ date: -1 }).lean(),
+    Revenue.find({ farm: farm._id, ...dateRange('date', from, to) }).sort({ date: -1 }).lean(),
+    Visit.find({ farm: farm._id, ...dateRange('date', from, to) }).sort({ date: -1 }).populate('engineer', 'name').lean(),
+    Activity.find({ farm: farm._id }).sort({ at: -1 }).limit(60).lean()
+  ]);
+  const sum = (arr, f) => arr.reduce((a, x) => a + (Number(x[f]) || 0), 0);
+  const byCategory = (arr, f) => {
+    const out = {};
+    for (const x of arr) out[x[f]] = (out[x[f]] || 0) + (Number(x.amount) || 0);
+    return out;
+  };
+  return {
+    farm: { id: String(farm._id), name: farm.name, governorate: farm.governorate, areaFeddan: farm.areaFeddan, produce: farm.produce, soilType: farm.soilType, waterSource: farm.waterSource, crops: farm.crops, engineers: (farm.engineers || []).map((e) => e.name || String(e)) },
+    pesticides, warehouse, expenses, revenues, visits, activity,
+    totals: {
+      revenue: sum(revenues, 'amount'),
+      expenses: sum(expenses, 'amount'),
+      net: sum(revenues, 'amount') - sum(expenses, 'amount'),
+      pesticideCost: sum(pesticides, 'cost'),
+      warehouseValue: warehouse.reduce((a, x) => a + (Number(x.quantity) || 0) * (Number(x.unitPrice) || 0), 0),
+      visits: visits.length,
+      visitHours: visits.reduce((a, v) => a + (Number(v.durationHours) || 0), 0)
+    },
+    expenseByCategory: byCategory(expenses, 'category'),
+    revenueByCrop: byCategory(revenues, 'crop')
+  };
+}
+
+app.get('/api/reports/farm/:id', authRequired, farmAccess, wrap(async (req, res) => {
+  const data = await farmReport(req.farm, req.query.from, req.query.to);
+  res.json({ report: data, range: { from: req.query.from || null, to: req.query.to || null } });
+}));
+
+app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => {
+  const { from, to } = req.query;
+  const farms = await Farm.find({ owner: req.user._id }).populate('engineers', 'name').sort({ createdAt: 1 }).lean();
+  const ids = farms.map((f) => f._id);
+  const [expAgg, revAgg, pestAgg, visAgg, whAgg, actAgg, actByActor] = await Promise.all([
+    Expense.aggregate([{ $match: { farm: { $in: ids }, ...dateRange('date', from, to) } }, { $group: { _id: '$farm', total: { $sum: '$amount' }, count: { $sum: 1 } } }]),
+    Revenue.aggregate([{ $match: { farm: { $in: ids }, ...dateRange('date', from, to) } }, { $group: { _id: '$farm', total: { $sum: '$amount' }, count: { $sum: 1 } } }]),
+    Pesticide.aggregate([{ $match: { farm: { $in: ids }, ...dateRange('applicationDate', from, to) } }, { $group: { _id: '$farm', total: { $sum: '$cost' }, count: { $sum: 1 } } }]),
+    Visit.aggregate([{ $match: { farm: { $in: ids }, ...dateRange('date', from, to) } }, { $group: { _id: '$farm', count: { $sum: 1 } } }]),
+    WarehouseItem.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: '$farm', value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }]),
+    Activity.find({ farm: { $in: ids } }).sort({ at: -1 }).limit(120).lean(),
+    Activity.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: { name: '$actorName', role: '$actorRole' }, count: { $sum: 1 }, last: { $max: '$at' } } }, { $sort: { count: -1 } }])
+  ]);
+  const byId = (arr) => Object.fromEntries(arr.map((r) => [String(r._id), r]));
+  const exp = byId(expAgg), rev = byId(revAgg), pest = byId(pestAgg), vis = byId(visAgg), wh = byId(whAgg);
+  const rows = farms.map((f) => {
+    const k = String(f._id);
+    const revenue = (rev[k] || {}).total || 0;
+    const expenses = (exp[k] || {}).total || 0;
+    return {
+      id: k, name: f.name, governorate: f.governorate, areaFeddan: f.areaFeddan,
+      engineers: (f.engineers || []).map((e) => e.name),
+      revenue, expenses, net: revenue - expenses,
+      pesticideCost: (pest[k] || {}).total || 0,
+      pesticideCount: (pest[k] || {}).count || 0,
+      visits: (vis[k] || {}).count || 0,
+      warehouseValue: (wh[k] || {}).value || 0,
+      warehouseCount: (wh[k] || {}).count || 0
+    };
+  });
+  const total = rows.reduce((a, r) => ({
+    revenue: a.revenue + r.revenue, expenses: a.expenses + r.expenses, net: a.net + r.net,
+    pesticideCost: a.pesticideCost + r.pesticideCost, visits: a.visits + r.visits,
+    area: a.area + (Number(r.areaFeddan) || 0), warehouseValue: a.warehouseValue + r.warehouseValue
+  }), { revenue: 0, expenses: 0, net: 0, pesticideCost: 0, visits: 0, area: 0, warehouseValue: 0 });
+  res.json({
+    owner: publicUser(req.user),
+    range: { from: from || null, to: to || null },
+    farms: rows,
+    totals: total,
+    activity: actAgg,
+    activityByActor: actByActor.map((a) => ({ name: (a._id || {}).name || 'غير معروف', role: (a._id || {}).role || '', count: a.count, last: a.last }))
+  });
+}));
+
+app.get('/api/reports/engineer/:id', authRequired, wrap(async (req, res) => {
+  const id = req.params.id;
+  if (req.user.role !== 'owner' && String(req.user._id) !== String(id)) return res.status(403).json({ error: 'غير مسموح' });
+  const engineer = await User.findById(id).lean();
+  if (!engineer) return res.status(404).json({ error: 'المهندس غير موجود' });
+  const farms = await Farm.find({ engineers: engineer._id }).populate('owner', 'name').lean();
+  const farmIds = farms.map((f) => f._id);
+  const { from, to } = req.query;
+  const [visits, pesticides, expenses, activity] = await Promise.all([
+    Visit.find({ farm: { $in: farmIds }, engineer: engineer._id, ...dateRange('date', from, to) }).sort({ date: -1 }).populate('farm', 'name').lean(),
+    Pesticide.find({ farm: { $in: farmIds }, engineer: engineer._id, ...dateRange('applicationDate', from, to) }).sort({ applicationDate: -1 }).populate('farm', 'name').lean(),
+    Expense.find({ farm: { $in: farmIds }, createdBy: engineer._id, ...dateRange('date', from, to) }).sort({ date: -1 }).populate('farm', 'name').lean(),
+    Activity.find({ actor: engineer._id }).sort({ at: -1 }).limit(150).lean()
+  ]);
+  res.json({
+    engineer: publicUser(engineer),
+    range: { from: from || null, to: to || null },
+    farms: farms.map((f) => ({ id: String(f._id), name: f.name, governorate: f.governorate, areaFeddan: f.areaFeddan })),
+    visits, pesticides, expenses, activity,
+    totals: {
+      farms: farms.length,
+      visits: visits.length,
+      hours: Math.round(visits.reduce((a, v) => a + (Number(v.durationHours) || 0), 0) * 10) / 10,
+      pesticides: pesticides.length,
+      pesticideCost: pesticides.reduce((a, p) => a + (Number(p.cost) || 0), 0),
+      expensesLogged: expenses.length,
+      expenseTotal: expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0),
+      actions: activity.length
+    }
+  });
+}));
+
+app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
+  const now = new Date();
+  const yearStart = new Date(now.getFullYear(), 0, 1);
+  const filter = req.user.role === 'owner' ? { owner: req.user._id } : { engineers: req.user._id };
+  const farms = await Farm.find(filter).populate('engineers', 'name').sort({ createdAt: 1 }).lean();
+  const ids = farms.map((f) => f._id);
+  const [exp, rev, lowStock, visits30, activity] = await Promise.all([
+    Expense.aggregate([{ $match: { farm: { $in: ids }, date: { $gte: yearStart } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
+    Revenue.aggregate([{ $match: { farm: { $in: ids }, date: { $gte: yearStart } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
+    WarehouseItem.aggregate([{ $match: { farm: { $in: ids } } }, { $match: { $expr: { $lte: ['$quantity', '$minQuantity'] } } }, { $count: 'n' }]),
+    Visit.countDocuments({ farm: { $in: ids }, date: { $gte: new Date(now.getTime() - 30 * 86400000) } }),
+    Activity.find({ farm: { $in: ids } }).sort({ at: -1 }).limit(8).lean()
+  ]);
+  const expMap = Object.fromEntries(exp.map((r) => [String(r._id), r.total]));
+  const revMap = Object.fromEntries(rev.map((r) => [String(r._id), r.total]));
+  const totalRevenue = Object.values(revMap).reduce((a, b) => a + b, 0);
+  const totalExpenses = Object.values(expMap).reduce((a, b) => a + b, 0);
+  res.json({
+    role: req.user.role,
+    farms: farms.map((f) => ({
+      id: String(f._id), name: f.name, governorate: f.governorate, areaFeddan: f.areaFeddan,
+      produce: f.produce, engineers: (f.engineers || []).map((e) => e.name),
+      revenue: revMap[String(f._id)] || 0, expenses: expMap[String(f._id)] || 0
+    })),
+    totals: {
+      farms: farms.length,
+      area: farms.reduce((a, f) => a + (Number(f.areaFeddan) || 0), 0),
+      revenue: totalRevenue,
+      expenses: totalExpenses,
+      net: totalRevenue - totalExpenses,
+      lowStock: (lowStock[0] || {}).n || 0,
+      visits30
+    },
+    activity
+  });
+}));
+
+app.get('/api/audit', authRequired, ownerOnly, wrap(async (req, res) => {
+  const items = await Audit.find({}).sort({ at: -1 }).limit(150).lean();
+  res.json({ items });
+}));
+
+app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
+
+const dist = path.join(__dirname, '..', 'dist');
+if (fs.existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
+
+app.use((err, req, res, next) => {
+  console.error('[error]', err && err.message);
+  if (err && err.name === 'ValidationError') return res.status(400).json({ error: 'بيانات غير صحيحة' });
+  if (err && err.name === 'CastError') return res.status(400).json({ error: 'قيمة غير صحيحة' });
+  if (err && err.code === 11000) return res.status(409).json({ error: 'هذا السجل موجود بالفعل' });
+  res.status(500).json({ error: 'خطأ في السيرفر' });
+});
+
+async function main() {
+  await connectDb();
+  const count = await User.countDocuments();
+  if (count === 0) {
+    console.log('[seed] empty database, seeding demo data');
+    await seed();
+  }
+  app.listen(PORT, () => console.log('[web] listening on ' + PORT));
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

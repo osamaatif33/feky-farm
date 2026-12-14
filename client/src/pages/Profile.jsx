@@ -1,0 +1,54 @@
+import React, { useState } from 'react';
+import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
+import { Icon } from '../components/ui.jsx';
+
+export default function Profile() {
+  const { user, logout } = useAuth();
+  const [cur, setCur] = useState('');
+  const [next, setNext] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true); setMsg(''); setErr('');
+    try {
+      await api('/auth/password', { method: 'POST', body: { currentPassword: cur, newPassword: next } });
+      setMsg('تم تغيير كلمة المرور');
+      setCur(''); setNext('');
+    } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="stack">
+      <div className="card">
+        <div className="row">
+          <div className="avatar" style={{ width: 52, height: 52, fontSize: 18 }}>{user.name.slice(0, 1)}</div>
+          <div>
+            <h2>{user.name}</h2>
+            <small>{user.email}</small>
+          </div>
+        </div>
+        <dl className="kv" style={{ marginTop: 12 }}>
+          <dt>الدور</dt><dd>{user.role === 'owner' ? 'صاحب مزرعة' : 'مهندس زراعي'}</dd>
+          {user.phone && <><dt>التليفون</dt><dd>{user.phone}</dd></>}
+          {user.title && <><dt>المسمى</dt><dd>{user.title}</dd></>}
+          {user.specialty && <><dt>التخصص</dt><dd>{user.specialty}</dd></>}
+        </dl>
+      </div>
+
+      <form className="card" onSubmit={save}>
+        <h2 style={{ marginBottom: 8 }}>تغيير كلمة المرور</h2>
+        {msg && <div className="chip main" style={{ marginBottom: 8 }}>{msg}</div>}
+        {err && <div className="err">{err}</div>}
+        <div className="field"><label>كلمة المرور الحالية</label><input type="password" value={cur} onChange={(e) => setCur(e.target.value)} required /></div>
+        <div className="field"><label>كلمة المرور الجديدة</label><input type="password" value={next} onChange={(e) => setNext(e.target.value)} required /></div>
+        <button className="btn btn-main" type="submit" disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
+      </form>
+
+      <button className="btn btn-danger" onClick={logout}><Icon name="logout" size={16} /> خروج من الحساب</button>
+    </div>
+  );
+}
