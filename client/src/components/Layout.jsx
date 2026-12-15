@@ -29,7 +29,7 @@ export function Layout() {
         <header className="topbar">
           <div className="logo"><Logo size={42} /></div>
           <div className="titles">
-            <h1>فيكي أجري تك</h1>
+            <h1>AgriCore</h1>
             <small>إدارة المزارع والتقارير</small>
           </div>
           <span className="rolechip">{user?.role === 'owner' ? 'صاحب مزرعة' : 'مهندس زراعي'}</span>

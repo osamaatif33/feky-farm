@@ -26,8 +26,8 @@ function RHead({ title, sub }) {
         <small>{sub}</small>
       </div>
       <div style={{ textAlign: 'left' }}>
-        <div style={{ fontWeight: 800, color: 'var(--main)' }}>فيكي أجري تك</div>
-        <small>Feky AgriTech</small>
+        <div style={{ fontWeight: 800, color: 'var(--main)' }}>AgriCore</div>
+        <small>Farm Management</small>
       </div>
     </div>
   );
@@ -36,7 +36,7 @@ function RHead({ title, sub }) {
 function RFoot({ range }) {
   return (
     <div className="foot">
-      <span>فيكي أجري تك — نظام إدارة المزارع</span>
+      <span>AgriCore — نظام إدارة المزارع</span>
       <span>الفترة: {range.from ? fmtDate(range.from) : 'من البداية'} — {range.to ? fmtDate(range.to) : 'حتى اليوم'}</span>
     </div>
   );

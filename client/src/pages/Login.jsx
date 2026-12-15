@@ -35,7 +35,7 @@ export default function Login() {
       <div className="box">
         <div className="brand">
           <div className="logo"><Logo size={62} /></div>
-          <h1>فيكي أجري تك</h1>
+          <h1>AgriCore</h1>
           <small>نظام إدارة المزارع: المبيدات، المخزن، المصاريف، الزيارات والتقارير</small>
         </div>
 

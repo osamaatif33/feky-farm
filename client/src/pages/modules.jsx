@@ -428,7 +428,7 @@ export function PayrollTab({ farmId, canEdit }) {
           <div className="report" ref={slipRef} style={{ border: 0, padding: 0 }}>
             <div className="rhead">
               <div><h1>كشف راتب</h1><small>شهر {month}</small></div>
-              <div style={{ textAlign: 'left' }}><div style={{ fontWeight: 800, color: 'var(--main)' }}>فيكي أجري تك</div><small>Feky AgriTech</small></div>
+              <div style={{ textAlign: 'left' }}><div style={{ fontWeight: 800, color: 'var(--main)' }}>AgriCore</div><small>Farm Management</small></div>
             </div>
             <dl className="kv">
               <dt>العامل</dt><dd>{slip.worker.name}</dd>
@@ -447,7 +447,7 @@ export function PayrollTab({ farmId, canEdit }) {
                 </tbody>
               </table>
             </div>
-            <div className="foot"><span>فيكي أجري تك — كشف راتب</span><span>توقيع الاستلام: ..............................</span></div>
+            <div className="foot"><span>AgriCore — كشف راتب</span><span>توقيع الاستلام: ..............................</span></div>
           </div>
         )}
       </Modal>
@@ -562,7 +562,7 @@ export function InvoicesTab({ farmId, canEdit, onChanged }) {
           <div className="report" ref={docRef} style={{ border: 0, padding: 0 }}>
             <div className="rhead">
               <div><h1>فاتورة بيع</h1><small>رقم {view.invoiceNo} · {fmtDate(view.date)}</small></div>
-              <div style={{ textAlign: 'left' }}><div style={{ fontWeight: 800, color: 'var(--main)' }}>فيكي أجري تك</div><small>Feky AgriTech</small></div>
+              <div style={{ textAlign: 'left' }}><div style={{ fontWeight: 800, color: 'var(--main)' }}>AgriCore</div><small>Farm Management</small></div>
             </div>
             <dl className="kv">
               <dt>العميل</dt><dd>{view.customerName}</dd>
@@ -580,7 +580,7 @@ export function InvoicesTab({ farmId, canEdit, onChanged }) {
                 <tfoot><tr><td colSpan="3">الإجمالي</td><td>{money(view.total)}</td></tr></tfoot>
               </table>
             </div>
-            <div className="foot"><span>فيكي أجري تك — فاتورة بيع</span><span>التوقيع: ..............................</span></div>
+            <div className="foot"><span>AgriCore — فاتورة بيع</span><span>التوقيع: ..............................</span></div>
           </div>
         )}
       </Modal>
