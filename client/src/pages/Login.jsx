@@ -6,7 +6,7 @@ import { ErrorBox, Icon, Logo } from '../components/ui.jsx';
 export default function Login() {
   const { login } = useAuth();
   const nav = useNavigate();
-  const [email, setEmail] = useState('owner@feky.app');
+  const [email, setEmail] = useState('owner@agricore.app');
   const [password, setPassword] = useState('demo1234');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,9 +25,9 @@ export default function Login() {
   }
 
   function fill(kind) {
-    if (kind === 'owner') { setEmail('owner@feky.app'); setPassword('demo1234'); }
-    if (kind === 'engineer') { setEmail('mahmoud@feky.app'); setPassword('demo1234'); }
-    if (kind === 'engineer2') { setEmail('sara@feky.app'); setPassword('demo1234'); }
+    if (kind === 'owner') { setEmail('owner@agricore.app'); setPassword('demo1234'); }
+    if (kind === 'engineer') { setEmail('mahmoud@agricore.app'); setPassword('demo1234'); }
+    if (kind === 'engineer2') { setEmail('sara@agricore.app'); setPassword('demo1234'); }
   }
 
   return (
@@ -57,13 +57,13 @@ export default function Login() {
         <div className="demo" style={{ marginTop: 12 }}>
           <div style={{ marginBottom: 6 }}><b>حسابات تجريبية</b> — اضغط للاختيار</div>
           <div className="cred" onClick={() => fill('owner')} style={{ cursor: 'pointer' }}>
-            <span>صاحب المزرعة</span><span>owner@feky.app / demo1234</span>
+            <span>صاحب المزرعة</span><span>owner@agricore.app / demo1234</span>
           </div>
           <div className="cred" onClick={() => fill('engineer')} style={{ cursor: 'pointer' }}>
-            <span>مهندس: محمود</span><span>mahmoud@feky.app / demo1234</span>
+            <span>مهندس: محمود</span><span>mahmoud@agricore.app / demo1234</span>
           </div>
           <div className="cred" onClick={() => fill('engineer2')} style={{ cursor: 'pointer' }}>
-            <span>مهندسة: سارة</span><span>sara@feky.app / demo1234</span>
+            <span>مهندسة: سارة</span><span>sara@agricore.app / demo1234</span>
           </div>
         </div>
       </div>

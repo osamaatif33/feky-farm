@@ -8,16 +8,16 @@ export async function seed() {
   const pass = await bcrypt.hash('demo1234', 10);
 
   const owner = await User.create({
-    name: 'أسامة عاطف', email: 'owner@feky.app', passwordHash: pass, role: 'owner',
+    name: 'أسامة عاطف', email: 'owner@agricore.app', passwordHash: pass, role: 'owner',
     phone: '+201280146600', title: 'صاحب المزرعة', bio: 'يدير مزرعتين في الشرقية والبحيرة.'
   });
   const mahmoud = await User.create({
-    name: 'محمود عبد الرحمن', email: 'mahmoud@feky.app', passwordHash: pass, role: 'engineer',
+    name: 'محمود عبد الرحمن', email: 'mahmoud@agricore.app', passwordHash: pass, role: 'engineer',
     phone: '+201000112233', title: 'مهندس زراعي', specialty: 'وقاية النبات',
     bio: 'مهندس وقاية نبات، متابعة الرش وبرامج المكافحة.'
   });
   const sara = await User.create({
-    name: 'سارة فؤاد', email: 'sara@feky.app', passwordHash: pass, role: 'engineer',
+    name: 'سارة فؤاد', email: 'sara@agricore.app', passwordHash: pass, role: 'engineer',
     phone: '+201000445566', title: 'مهندسة زراعية', specialty: 'الإنتاج النباتي',
     bio: 'مهندسة إنتاج نباتي، متابعة الصوب والمحاصيل الصيفية.'
   });

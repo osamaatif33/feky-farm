@@ -709,8 +709,23 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'خطأ في السيرفر' });
 });
 
+async function migrateDemoEmails() {
+  const map = [
+    ['owner@feky.app', 'owner@agricore.app'],
+    ['mahmoud@feky.app', 'mahmoud@agricore.app'],
+    ['sara@feky.app', 'sara@agricore.app']
+  ];
+  for (const [from, to] of map) {
+    const exists = await User.findOne({ email: to });
+    if (exists) continue;
+    const r = await User.updateOne({ email: from }, { $set: { email: to } });
+    if (r.modifiedCount) console.log('[migrate] ' + from + ' -> ' + to);
+  }
+}
+
 async function main() {
   await connectDb();
+  await migrateDemoEmails();
   const count = await User.countDocuments();
   if (count === 0) {
     console.log('[seed] empty database, seeding demo data');
