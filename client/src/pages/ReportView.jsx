@@ -6,6 +6,7 @@ import { ErrorBox, Icon, PdfButton, Spinner } from '../components/ui.jsx';
 import { AuthImage } from '../components/photos.jsx';
 import { EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES, fmtDate, money, num, num1, isoDay } from '../lib.js';
 import { useI18n } from '../i18n.jsx';
+import { tr } from '../lib.js';
 
 const SECTION_TITLES = {
   pesticides: 'تقرير المبيدات',
@@ -343,7 +344,7 @@ function SectionReport({ report, modules, section, range }) {
     <>
       <RHead title={SECTION_TITLES[section] + ' — ' + f.name} sub={[f.governorate, f.areaFeddan ? num1(f.areaFeddan) + ' فدان' : ''].filter(Boolean).join(' · ')} />
       <div className="rsec">
-        <SectionTable title={cfg.title} rows={cfg.rows} head={cfg.head} render={cfg.render} total={cfg.total} empty="لا سجلات في الفترة" />
+        <SectionTable title={tr(cfg.title)} rows={cfg.rows} head={cfg.head} render={cfg.render} total={cfg.total} empty="لا سجلات في الفترة" />
       </div>
     </>
   );

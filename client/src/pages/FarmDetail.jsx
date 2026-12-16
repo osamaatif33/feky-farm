@@ -11,6 +11,7 @@ import {
   fmtDate, money, num, num1, today
 } from '../lib.js';
 import { useI18n } from '../i18n.jsx';
+import { tr } from '../lib.js';
 
 const TABS = [
   { key: 'overview', label: 'نظرة عامة' },
@@ -154,7 +155,7 @@ export default function FarmDetail() {
 
       <div className="tabs">
         {tabs.map((t) => (
-          <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>{t.label}</button>
+          <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>{tr(t.label)}</button>
         ))}
       </div>
 
@@ -200,7 +201,7 @@ export default function FarmDetail() {
       {['pesticides', 'expenses', 'revenues', 'visits'].includes(tab) && (
         <div className="card pad0">
           <div className="spread" style={{ padding: '12px 14px' }}>
-            <h2>{tabs.find((t) => t.key === tab)?.label}</h2>
+            <h2>{tr(tabs.find((t) => t.key === tab)?.label)}</h2>
             <div className="row">
               <Link className="btn btn-sm" to={'/reports/farm/' + id + '/' + tab}>{t('تقرير القسم')}</Link>
               <button className="btn btn-main btn-sm" onClick={() => openForm(tab)}><Icon name="plus" size={15} /> {t('إضافة')}</button>
