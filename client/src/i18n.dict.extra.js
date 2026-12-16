@@ -1,5 +1,11 @@
 // Additional Arabic -> English strings for the farm, modules, reports and forms screens.
 export const EN_EXTRA = {
+  'نظرة عامة': 'Overview',
+  'السجل': 'Log',
+  'الصور': 'Photos',
+  'المزارع': 'Farms',
+  'الملاحظات': 'Notes',
+
   'إلغاء': 'Cancel',
   'التاريخ': 'Date',
   'الحالة': 'Status',

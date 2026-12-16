@@ -21,6 +21,10 @@ export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(() => localStorage.getItem(LS_LANG) || 'ar');
   const [theme, setThemeState] = useState(() => localStorage.getItem(LS_THEME) || 'light');
 
+  // apply synchronously so components rendered in this pass see the right direction and language
+  applyDocument(lang, theme);
+  setLibLang(lang);
+
   useEffect(() => { applyDocument(lang, theme); setLibLang(lang); }, [lang, theme]);
 
   useEffect(() => {
