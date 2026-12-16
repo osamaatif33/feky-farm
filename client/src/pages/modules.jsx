@@ -425,7 +425,7 @@ export function PayrollTab({ farmId, canEdit }) {
       <Modal open={!!slip} title="كشف راتب" onClose={() => setSlip(null)}
         footer={<><PdfButton targetRef={slipRef} filename={'كشف-راتب-' + (slip?.worker.name || '') + '-' + month + '.pdf'} /><button className="btn" onClick={() => setSlip(null)}>إغلاق</button></>}>
         {slip && (
-          <div className="report" ref={slipRef} style={{ border: 0, padding: 0 }}>
+          <div className="report printdoc" ref={slipRef} style={{ border: 0, padding: 0 }}>
             <div className="rhead">
               <div><h1>كشف راتب</h1><small>شهر {month}</small></div>
               <div style={{ textAlign: 'left' }}><div style={{ fontWeight: 800, color: 'var(--main)' }}>AgriCore</div><small>Farm Management</small></div>
@@ -559,7 +559,7 @@ export function InvoicesTab({ farmId, canEdit, onChanged }) {
       <Modal open={!!view} title={'فاتورة ' + (view?.invoiceNo || '')} onClose={() => setView(null)}
         footer={<><PdfButton targetRef={docRef} filename={'فاتورة-' + (view?.invoiceNo || '') + '.pdf'} /><button className="btn" onClick={() => setView(null)}>إغلاق</button></>}>
         {view && (
-          <div className="report" ref={docRef} style={{ border: 0, padding: 0 }}>
+          <div className="report printdoc" ref={docRef} style={{ border: 0, padding: 0 }}>
             <div className="rhead">
               <div><h1>فاتورة بيع</h1><small>رقم {view.invoiceNo} · {fmtDate(view.date)}</small></div>
               <div style={{ textAlign: 'left' }}><div style={{ fontWeight: 800, color: 'var(--main)' }}>AgriCore</div><small>Farm Management</small></div>

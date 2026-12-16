@@ -2,25 +2,25 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { connectSocket } from '../socket.js';
-import { Icon } from './ui.jsx';
+import { useI18n } from '../i18n.jsx';
 
-const TYPE_LABEL = {
+const TYPE_KEY = {
   message: 'رسالة',
   report: 'تقرير',
   assignment: 'إسناد'
 };
 
-function timeAgo(iso) {
+function timeAgo(iso, t, lang) {
   const d = new Date(iso);
   const diff = Math.max(0, Date.now() - d.getTime());
   const m = Math.floor(diff / 60000);
-  if (m < 1) return 'الآن';
-  if (m < 60) return 'منذ ' + m + ' دقيقة';
+  if (m < 1) return t('الآن');
+  if (m < 60) return t('منذ {n} دقيقة', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return 'منذ ' + h + ' ساعة';
+  if (h < 24) return t('منذ {n} ساعة', { n: h });
   const days = Math.floor(h / 24);
-  if (days < 30) return 'منذ ' + days + ' يوم';
-  return d.toLocaleDateString('ar-EG');
+  if (days < 30) return t('منذ {n} يوم', { n: days });
+  return d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB');
 }
 
 export function Bell() {
@@ -29,6 +29,7 @@ export function Bell() {
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
   const nav = useNavigate();
+  const { t, lang } = useI18n();
 
   async function load() {
     try {
@@ -81,7 +82,7 @@ export function Bell() {
 
   return (
     <div className="bellwrap" ref={boxRef}>
-      <button className="iconbtn bell" title="الإشعارات" onClick={toggle} aria-label="الإشعارات">
+      <button className="iconbtn bell" title={t('الإشعارات')} onClick={toggle} aria-label={t('الإشعارات')}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
           <path d="M13.7 21a2 2 0 0 1-3.4 0" />
@@ -91,17 +92,17 @@ export function Bell() {
       {open && (
         <div className="bellpanel">
           <div className="bellhead">
-            <b>الإشعارات</b>
-            <span className="soft">{unread > 0 ? unread + ' غير مقروء' : 'لا جديد'}</span>
+            <b>{t('الإشعارات')}</b>
+            <span className="soft">{unread > 0 ? unread + ' ' + t('غير مقروء') : t('لا جديد')}</span>
           </div>
           <div className="belllist">
-            {items.length === 0 && <div className="bellempty">مفيش إشعارات لحد الآن</div>}
+            {items.length === 0 && <div className="bellempty">{t('مفيش إشعارات لحد الآن')}</div>}
             {items.map((n) => (
               <button key={n.id} className={'bellitem' + (n.read ? '' : ' unread')} onClick={() => go(n)}>
-                <span className="belltype">{TYPE_LABEL[n.type] || 'تنبيه'}</span>
+                <span className="belltype">{t(TYPE_KEY[n.type] || 'تنبيه')}</span>
                 <span className="belltitle">{n.title}</span>
                 {n.body && <span className="bellbody">{n.body}</span>}
-                <span className="belltime">{timeAgo(n.at)}</span>
+                <span className="belltime">{timeAgo(n.at, t, lang)}</span>
               </button>
             ))}
           </div>

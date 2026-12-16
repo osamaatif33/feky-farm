@@ -5,19 +5,21 @@ import { useAuth } from '../auth.jsx';
 import { connectSocket } from '../socket.js';
 import { AuthImage, compressImage } from '../components/photos.jsx';
 import { ErrorBox, Icon, Spinner } from '../components/ui.jsx';
+import { useI18n } from '../i18n.jsx';
 
-const fmtTime = (iso) => new Date(iso).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-const fmtDay = (iso) => new Date(iso).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtTime = (iso, lang) => new Date(iso).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+const fmtDay = (iso, lang) => new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 function Avatar({ user, size = 38 }) {
   if (user && user.avatarUrl) return <AuthImage url={user.avatarUrl} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover' }} />;
-  return <div className="avatar" style={{ width: size, height: size, fontSize: size / 2.6 }}>{(user && user.name ? user.name : '؟').slice(0, 1)}</div>;
+  return <div className="avatar" style={{ width: size, height: size, fontSize: size / 2.6 }}>{(user && user.name ? user.name : '?').slice(0, 1)}</div>;
 }
 
 export default function Chat() {
   const { peerId } = useParams();
   const nav = useNavigate();
   const { user } = useAuth();
+  const { t, lang } = useI18n();
   const [contacts, setContacts] = useState(null);
   const [err, setErr] = useState('');
   const [messages, setMessages] = useState([]);
@@ -111,12 +113,12 @@ export default function Chat() {
     const out = [];
     let day = '';
     for (const m of messages) {
-      const d = fmtDay(m.at);
+      const d = fmtDay(m.at, lang);
       if (d !== day) { out.push({ type: 'day', key: 'd-' + m.id, label: d }); day = d; }
       out.push({ type: 'msg', key: m.id, m });
     }
     return out;
-  }, [messages]);
+  }, [messages, lang]);
 
   if (err && !contacts) return <ErrorBox text={err} />;
   if (!contacts) return <Spinner />;
@@ -128,12 +130,12 @@ export default function Chat() {
     <div className="chatpage">
       <aside className={'chatlist' + (peerId ? ' hideSm' : '')}>
         <div className="chatlisthead">
-          <b>المحادثات</b>
+          <b>{t('المحادثات')}</b>
           <span className="soft">{contacts.length}</span>
         </div>
         {contacts.length === 0 && (
           <div className="bellempty">
-            {user?.role === 'owner' ? 'لسه مفيش مهندسين مسندين لمزارعك' : 'لسه مش مسند لمزرعة، أول ما صاحب المزرعة يسندك هتظهر هنا'}
+            {t(user?.role === 'owner' ? 'لسه مفيش مهندسين مسندين لمزارعك' : 'لسه مش مسند لمزرعة، أول ما صاحب المزرعة يسندك هتظهر هنا')}
           </div>
         )}
         {contacts.map((c) => (
@@ -142,7 +144,7 @@ export default function Chat() {
             <span className="chatmeta">
               <span className="chatname">{c.user.name}</span>
               <span className="chatlast">
-                {c.last ? (c.last.mine ? 'أنت: ' : '') + (c.last.text || 'صورة') : (c.farms || []).join('، ') || 'ابدأ المحادثة'}
+                {c.last ? (c.last.mine ? t('أنت: ') + ' ' : '') + (c.last.text || t('صورة')) : (c.farms || []).join(', ') || t('ابدأ المحادثة')}
               </span>
             </span>
             {c.unread > 0 && <span className="badge">{c.unread}</span>}
@@ -151,20 +153,20 @@ export default function Chat() {
       </aside>
 
       <section className={'chatthread' + (peerId ? '' : ' hideSm')}>
-        {!peerId && <div className="chatempty">اختر محادثة من القائمة</div>}
+        {!peerId && <div className="chatempty">{t('اختر محادثة من القائمة')}</div>}
         {peerId && (
           <>
             <header className="chathead">
-              <button className="iconbtn backbtn" onClick={() => nav('/chat')} title="رجوع"><Icon name="back" size={16} /></button>
+              <button className="iconbtn backbtn" onClick={() => nav('/chat')} title={t('رجوع')}><Icon name="back" size={16} /></button>
               <Avatar user={shownPeer} size={34} />
               <div className="chatheadmeta">
-                <b>{shownPeer ? shownPeer.name : 'محادثة'}</b>
-                <small>{active && active.farms && active.farms.length ? active.farms.join('، ') : (shownPeer && shownPeer.title) || ''}</small>
+                <b>{shownPeer ? shownPeer.name : t('محادثة')}</b>
+                <small>{active && active.farms && active.farms.length ? active.farms.join(', ') : (shownPeer && shownPeer.title) || ''}</small>
               </div>
             </header>
 
             <div className="chatmsgs" ref={listRef}>
-              {grouped.length === 0 && <div className="chatempty">مفيش رسائل بعد — ابدأ الكلام</div>}
+              {grouped.length === 0 && <div className="chatempty">{t('مفيش رسائل بعد — ابدأ الكلام')}</div>}
               {grouped.map((row) => row.type === 'day'
                 ? <div className="chatday" key={row.key}>{row.label}</div>
                 : (
@@ -176,8 +178,8 @@ export default function Chat() {
                     )}
                     {row.m.text && <div className="msgtext">{row.m.text}</div>}
                     <div className="msgfoot">
-                      <span>{fmtTime(row.m.at)}</span>
-                      {String(row.m.from) === String(user.id) && <span>{row.m.read ? '✓✓ تم القراءة' : '✓ تم الإرسال'}</span>}
+                      <span>{fmtTime(row.m.at, lang)}</span>
+                      {String(row.m.from) === String(user.id) && <span>{row.m.read ? t('✓✓ تم القراءة') : t('✓ تم الإرسال')}</span>}
                     </div>
                   </div>
                 ))}
@@ -188,17 +190,17 @@ export default function Chat() {
             {photo && (
               <div className="chatattach">
                 <AuthImage url={photo} style={{ width: 54, height: 54, objectFit: 'cover', borderRadius: 8 }} />
-                <span>صورة جاهزة للإرسال</span>
-                <button className="btn btn-sm" onClick={() => setPhoto(null)} type="button">إزالة</button>
+                <span>{t('صورة جاهزة للإرسال')}</span>
+                <button className="btn btn-sm" onClick={() => setPhoto(null)} type="button">{t('إزالة')}</button>
               </div>
             )}
             <form className="chatinput" onSubmit={send}>
               <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPick} />
-              <button className="iconbtn" type="button" title="إرفاق صورة" onClick={() => fileRef.current && fileRef.current.click()}>
+              <button className="iconbtn" type="button" title={t('إرفاق صورة')} onClick={() => fileRef.current && fileRef.current.click()}>
                 <Icon name="plus" size={16} />
               </button>
-              <input className="chattext" value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب رسالة…" maxLength={2000} />
-              <button className="btn btn-main" type="submit" disabled={busy || (!text.trim() && !photo)}>{busy ? '…' : 'إرسال'}</button>
+              <input className="chattext" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('اكتب رسالة…')} maxLength={2000} />
+              <button className="btn btn-main" type="submit" disabled={busy || (!text.trim() && !photo)}>{busy ? '…' : t('إرسال')}</button>
             </form>
           </>
         )}

@@ -11,6 +11,10 @@ const userSchema = new Schema({
   specialty: { type: String, default: '' },
   bio: { type: String, default: '' },
   active: { type: Boolean, default: true },
+  prefs: {
+    theme: { type: String, enum: ['light', 'dark'], default: 'light' },
+    lang: { type: String, enum: ['ar', 'en'], default: 'ar' }
+  },
   avatar: { data: Buffer, mime: String, updatedAt: Date }
 }, { timestamps: true });
 

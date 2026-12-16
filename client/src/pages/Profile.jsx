@@ -3,9 +3,11 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Icon } from '../components/ui.jsx';
 import { AuthImage, compressImage } from '../components/photos.jsx';
+import { useI18n } from '../i18n.jsx';
 
 export default function Profile() {
   const { user, setUser, logout } = useAuth();
+  const { t } = useI18n();
   const [avatarErr, setAvatarErr] = useState('');
   const [avatarBusy, setAvatarBusy] = useState(false);
 
@@ -36,7 +38,7 @@ export default function Profile() {
     setBusy(true); setMsg(''); setErr('');
     try {
       await api('/auth/password', { method: 'POST', body: { currentPassword: cur, newPassword: next } });
-      setMsg('تم تغيير كلمة المرور');
+      setMsg(t('تم تغيير كلمة المرور'));
       setCur(''); setNext('');
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   }
@@ -53,29 +55,29 @@ export default function Profile() {
             <small>{user.email}</small>
           </div>
           <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
-            <Icon name="plus" size={14} /> {avatarBusy ? 'جاري الرفع…' : 'صورة الحساب'}
+            <Icon name="plus" size={14} /> {avatarBusy ? t('جاري الرفع…') : t('صورة الحساب')}
             <input type="file" accept="image/*" onChange={onAvatar} style={{ display: 'none' }} />
           </label>
         </div>
         {avatarErr && <div className="err" style={{ marginTop: 8 }}>{avatarErr}</div>}
         <dl className="kv" style={{ marginTop: 12 }}>
-          <dt>الدور</dt><dd>{user.role === 'owner' ? 'صاحب مزرعة' : 'مهندس زراعي'}</dd>
-          {user.phone && <><dt>التليفون</dt><dd>{user.phone}</dd></>}
-          {user.title && <><dt>المسمى</dt><dd>{user.title}</dd></>}
-          {user.specialty && <><dt>التخصص</dt><dd>{user.specialty}</dd></>}
+          <dt>{t('الدور')}</dt><dd>{user.role === 'owner' ? 'صاحب مزرعة' : 'مهندس زراعي'}</dd>
+          {user.phone && <><dt>{t('التليفون')}</dt><dd>{user.phone}</dd></>}
+          {user.title && <><dt>{t('المسمى')}</dt><dd>{user.title}</dd></>}
+          {user.specialty && <><dt>{t('التخصص')}</dt><dd>{user.specialty}</dd></>}
         </dl>
       </div>
 
       <form className="card" onSubmit={save}>
-        <h2 style={{ marginBottom: 8 }}>تغيير كلمة المرور</h2>
+        <h2 style={{ marginBottom: 8 }}>{t('تغيير كلمة المرور')}</h2>
         {msg && <div className="chip main" style={{ marginBottom: 8 }}>{msg}</div>}
         {err && <div className="err">{err}</div>}
-        <div className="field"><label>كلمة المرور الحالية</label><input type="password" value={cur} onChange={(e) => setCur(e.target.value)} required /></div>
-        <div className="field"><label>كلمة المرور الجديدة</label><input type="password" value={next} onChange={(e) => setNext(e.target.value)} required /></div>
-        <button className="btn btn-main" type="submit" disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
+        <div className="field"><label>{t('كلمة المرور الحالية')}</label><input type="password" value={cur} onChange={(e) => setCur(e.target.value)} required /></div>
+        <div className="field"><label>{t('كلمة المرور الجديدة')}</label><input type="password" value={next} onChange={(e) => setNext(e.target.value)} required /></div>
+        <button className="btn btn-main" type="submit" disabled={busy}>{busy ? t('جاري الحفظ…') : t('حفظ')}</button>
       </form>
 
-      <button className="btn btn-danger" onClick={logout}><Icon name="logout" size={16} /> خروج من الحساب</button>
+      <button className="btn btn-danger" onClick={logout}><Icon name="logout" size={16} /> {t('خروج من الحساب')}</button>
     </div>
   );
 }

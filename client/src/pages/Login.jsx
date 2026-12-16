@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import { useI18n } from '../i18n.jsx';
 import { ErrorBox, Icon, Logo } from '../components/ui.jsx';
 
 export default function Login() {
   const { login } = useAuth();
+  const { t } = useI18n();
   const nav = useNavigate();
   const [email, setEmail] = useState('owner@agricore.app');
   const [password, setPassword] = useState('demo1234');
@@ -36,34 +38,34 @@ export default function Login() {
         <div className="brand">
           <div className="logo"><Logo size={62} /></div>
           <h1>AgriCore</h1>
-          <small>نظام إدارة المزارع: المبيدات، المخزن، المصاريف، الزيارات والتقارير</small>
+          <small>{t('نظام إدارة المزارع: المبيدات، المخزن، المصاريف، الزيارات والتقارير')}</small>
         </div>
 
         <form className="card" onSubmit={submit}>
           <ErrorBox text={err} />
           <div className="field">
-            <label htmlFor="email">البريد الإلكتروني</label>
+            <label htmlFor="email">{t('البريد الإلكتروني')}</label>
             <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
           </div>
           <div className="field">
-            <label htmlFor="password">كلمة المرور</label>
+            <label htmlFor="password">{t('كلمة المرور')}</label>
             <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
           </div>
           <button className="btn btn-main btn-block" type="submit" disabled={busy}>
-            <Icon name="user" size={16} /> {busy ? 'جاري الدخول…' : 'تسجيل الدخول'}
+            <Icon name="user" size={16} /> {busy ? t('جاري الدخول…') : t('تسجيل الدخول')}
           </button>
         </form>
 
         <div className="demo" style={{ marginTop: 12 }}>
-          <div style={{ marginBottom: 6 }}><b>حسابات تجريبية</b> — اضغط للاختيار</div>
+          <div style={{ marginBottom: 6 }}><b>{t('حسابات تجريبية')}</b> {t('— اضغط للاختيار')}</div>
           <div className="cred" onClick={() => fill('owner')} style={{ cursor: 'pointer' }}>
-            <span>صاحب المزرعة</span><span>owner@agricore.app / demo1234</span>
+            <span>{t('صاحب المزرعة')}</span><span>owner@agricore.app / demo1234</span>
           </div>
           <div className="cred" onClick={() => fill('engineer')} style={{ cursor: 'pointer' }}>
-            <span>مهندس: محمود</span><span>mahmoud@agricore.app / demo1234</span>
+            <span>{t('مهندس: محمود')}</span><span>mahmoud@agricore.app / demo1234</span>
           </div>
           <div className="cred" onClick={() => fill('engineer2')} style={{ cursor: 'pointer' }}>
-            <span>مهندسة: سارة</span><span>sara@agricore.app / demo1234</span>
+            <span>{t('مهندسة: سارة')}</span><span>sara@agricore.app / demo1234</span>
           </div>
         </div>
       </div>

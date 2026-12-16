@@ -100,7 +100,7 @@ export default function ReportView({ kind }) {
         </div>
       </div>
 
-      <div className="report" ref={ref}>
+      <div className="report printdoc" ref={ref}>
         {kind === 'owner' && <OwnerReport data={data} range={range} />}
         {kind === 'farm' && <FarmReport report={data.report} modules={data.modules} range={range} />}
         {kind === 'section' && <SectionReport report={data.report} modules={data.modules} section={section} range={range} />}

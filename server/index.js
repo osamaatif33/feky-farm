@@ -77,7 +77,8 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const publicUser = (u) => ({
   id: String(u._id), name: u.name, email: u.email, role: u.role,
   phone: u.phone || '', title: u.title || '', specialty: u.specialty || '', bio: u.bio || '',
-  avatarUrl: u.avatar && u.avatar.data ? '/api/users/' + String(u._id) + '/avatar?v=' + new Date(u.avatar.updatedAt || u.updatedAt || Date.now()).getTime() : null
+  avatarUrl: u.avatar && u.avatar.data ? '/api/users/' + String(u._id) + '/avatar?v=' + new Date(u.avatar.updatedAt || u.updatedAt || Date.now()).getTime() : null,
+  prefs: { theme: (u.prefs && u.prefs.theme) || 'light', lang: (u.prefs && u.prefs.lang) || 'ar' }
 });
 
 const signToken = (u) => jwt.sign({ sub: String(u._id) }, JWT_SECRET, { expiresIn: '30d' });
@@ -314,6 +315,23 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 }));
 
 app.get('/api/auth/me', authRequired, (req, res) => res.json({ user: publicUser(req.user) }));
+
+app.get('/api/auth/prefs', authRequired, (req, res) => {
+  res.json({ prefs: { theme: (req.user.prefs && req.user.prefs.theme) || 'light', lang: (req.user.prefs && req.user.prefs.lang) || 'ar' } });
+});
+
+app.put('/api/auth/prefs', authRequired, wrap(async (req, res) => {
+  const theme = req.body.theme === 'dark' ? 'dark' : req.body.theme === 'light' ? 'light' : null;
+  const lang = req.body.lang === 'en' ? 'en' : req.body.lang === 'ar' ? 'ar' : null;
+  if (!theme && !lang) return res.status(400).json({ error: 'قيم غير صحيحة' });
+  const next = {
+    theme: theme || (req.user.prefs && req.user.prefs.theme) || 'light',
+    lang: lang || (req.user.prefs && req.user.prefs.lang) || 'ar'
+  };
+  req.user.prefs = next;
+  await req.user.save();
+  res.json({ prefs: next });
+}));
 
 app.post('/api/auth/password', authRequired, wrap(async (req, res) => {
   const current = String(req.body.currentPassword || '');
