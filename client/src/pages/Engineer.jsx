@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Empty, ErrorBox, Icon, Spinner, Stat } from '../components/ui.jsx';
 import { EXPENSE_CATEGORIES, fmtDate, money, num, num1 } from '../lib.js';
+import { useI18n } from '../i18n.jsx';
 
 export default function Engineer() {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState('visits');
@@ -27,7 +29,7 @@ export default function Engineer() {
               <small>{[data.profile.title, data.profile.specialty, data.profile.phone].filter(Boolean).join(' · ')}</small>
             </div>
           </div>
-          <Link className="btn btn-sm" to="/reports/engineer/me"><Icon name="chart" size={15} /> تقرير شغلي</Link>
+          <Link className="btn btn-sm" to="/reports/engineer/me"><Icon name="chart" size={15} /> {t('تقرير شغلي')}</Link>
         </div>
         <div className="grid stats" style={{ marginTop: 12 }}>
           <Stat label="مزارع مسندة" value={num(s.farms)} small />
@@ -39,7 +41,7 @@ export default function Engineer() {
       </div>
 
       <div className="card pad0">
-        <div className="cardhead" style={{ padding: '12px 14px 0' }}><h2>المزارع المسندة إليّ</h2></div>
+        <div className="cardhead" style={{ padding: '12px 14px 0' }}><h2>{t('المزارع المسندة إليّ')}</h2></div>
         {data.farms.length === 0 ? <Empty text="لا مزارع مسندة" /> : (
           <div className="list">
             {data.farms.map((f) => (

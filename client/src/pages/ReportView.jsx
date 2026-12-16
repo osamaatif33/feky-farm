@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { ErrorBox, Icon, PdfButton, Spinner } from '../components/ui.jsx';
 import { AuthImage } from '../components/photos.jsx';
 import { EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES, fmtDate, money, num, num1, isoDay } from '../lib.js';
+import { useI18n } from '../i18n.jsx';
 
 const SECTION_TITLES = {
   pesticides: 'تقرير المبيدات',
@@ -34,15 +35,17 @@ function RHead({ title, sub }) {
 }
 
 function RFoot({ range }) {
+  const { t: tr } = useI18n();
   return (
     <div className="foot">
-      <span>AgriCore — نظام إدارة المزارع</span>
+      <span>{tr('AgriCore — نظام إدارة المزارع')}</span>
       <span>الفترة: {range.from ? fmtDate(range.from) : 'من البداية'} — {range.to ? fmtDate(range.to) : 'حتى اليوم'}</span>
     </div>
   );
 }
 
 export default function ReportView({ kind }) {
+  const { t: tr } = useI18n();
   const { id, section } = useParams();
   const { user } = useAuth();
   const ref = useRef(null);
@@ -80,7 +83,7 @@ export default function ReportView({ kind }) {
     <div className="stack">
       <div className="spread noprint">
         <div className="row">
-          <Link className="btn btn-sm" to="/reports">رجوع</Link>
+          <Link className="btn btn-sm" to="/reports">{tr('رجوع')}</Link>
           <h2>{kind === 'owner' ? 'تقرير كل المزارع' : kind === 'engineer' ? 'تقرير المهندس' : kind === 'section' ? SECTION_TITLES[section] : 'تقرير المزرعة'}</h2>
         </div>
         <div className="noprint" style={{ alignItems: 'center' }}>
@@ -90,13 +93,13 @@ export default function ReportView({ kind }) {
 
       <div className="card noprint">
         <div className="formgrid">
-          <div className="field"><label>من تاريخ</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-          <div className="field"><label>إلى تاريخ</label><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          <div className="field"><label>{tr('من تاريخ')}</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="field"><label>{tr('إلى تاريخ')}</label><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         </div>
         <div className="row">
-          <button className="btn btn-sm" onClick={() => { const d = new Date(); setFrom(new Date(d.getFullYear(), 0, 1).toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>هذا العام</button>
-          <button className="btn btn-sm" onClick={() => { const d = new Date(); setFrom(new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>هذا الشهر</button>
-          <button className="btn btn-sm" onClick={() => { setFrom(''); setTo(''); }}>كل الفترات</button>
+          <button className="btn btn-sm" onClick={() => { const d = new Date(); setFrom(new Date(d.getFullYear(), 0, 1).toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>{tr('هذا العام')}</button>
+          <button className="btn btn-sm" onClick={() => { const d = new Date(); setFrom(new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>{tr('هذا الشهر')}</button>
+          <button className="btn btn-sm" onClick={() => { setFrom(''); setTo(''); }}>{tr('كل الفترات')}</button>
         </div>
       </div>
 
@@ -112,27 +115,28 @@ export default function ReportView({ kind }) {
 }
 
 function OwnerReport({ data, range }) {
+  const { t: tr } = useI18n();
   const t = data.totals;
   return (
     <>
       <RHead title="تقرير شامل لكل المزارع" sub={'صاحب المزرعة: ' + data.owner.name} />
       <div className="totals">
-        <div className="stat"><div className="k">الداخل (إيرادات)</div><div className="v good">{money(t.revenue)}</div></div>
-        <div className="stat"><div className="k">الخارج (مصروفات)</div><div className="v bad">{money(t.expenses)}</div></div>
-        <div className="stat"><div className="k">الصافي</div><div className="v">{money(t.net)}</div></div>
-        <div className="stat"><div className="k">المساحة</div><div className="v">{num1(t.area)} فدان</div></div>
-        <div className="stat"><div className="k">تكلفة المبيدات</div><div className="v">{money(t.pesticideCost)}</div></div>
-        <div className="stat"><div className="k">قيمة المخزن</div><div className="v">{money(t.warehouseValue)}</div></div>
-        <div className="stat"><div className="k">عدد الزيارات</div><div className="v">{num(t.visits)}</div></div>
-        <div className="stat"><div className="k">عدد المزارع</div><div className="v">{num(data.farms.length)}</div></div>
+        <div className="stat"><div className="k">{tr('الداخل (إيرادات)')}</div><div className="v good">{money(t.revenue)}</div></div>
+        <div className="stat"><div className="k">{tr('الخارج (مصروفات)')}</div><div className="v bad">{money(t.expenses)}</div></div>
+        <div className="stat"><div className="k">{tr('الصافي')}</div><div className="v">{money(t.net)}</div></div>
+        <div className="stat"><div className="k">{tr('المساحة')}</div><div className="v">{num1(t.area)} فدان</div></div>
+        <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
+        <div className="stat"><div className="k">{tr('قيمة المخزن')}</div><div className="v">{money(t.warehouseValue)}</div></div>
+        <div className="stat"><div className="k">{tr('عدد الزيارات')}</div><div className="v">{num(t.visits)}</div></div>
+        <div className="stat"><div className="k">{tr('عدد المزارع')}</div><div className="v">{num(data.farms.length)}</div></div>
       </div>
 
       <div className="rsec">
-        <h2>مزرعة بمزرعة</h2>
+        <h2>{tr('مزرعة بمزرعة')}</h2>
         <div className="tablewrap">
           <table>
             <thead>
-              <tr><th>المزرعة</th><th>المساحة</th><th>المهندس</th><th>الداخل</th><th>الخارج</th><th>الصافي</th><th>المبيدات</th><th>الزيارات</th><th>قيمة المخزن</th></tr>
+              <tr><th>{tr('المزرعة')}</th><th>{tr('المساحة')}</th><th>{tr('المهندس')}</th><th>{tr('الداخل')}</th><th>{tr('الخارج')}</th><th>{tr('الصافي')}</th><th>{tr('المبيدات')}</th><th>{tr('الزيارات')}</th><th>{tr('قيمة المخزن')}</th></tr>
             </thead>
             <tbody>
               {data.farms.map((f) => (
@@ -151,7 +155,7 @@ function OwnerReport({ data, range }) {
             </tbody>
             <tfoot>
               <tr>
-                <td>الإجمالي</td><td>{num1(t.area)} فدان</td><td></td>
+                <td>{tr('الإجمالي')}</td><td>{num1(t.area)} فدان</td><td></td>
                 <td>{money(t.revenue)}</td><td>{money(t.expenses)}</td><td>{money(t.net)}</td>
                 <td>{money(t.pesticideCost)}</td><td>{num(t.visits)}</td><td>{money(t.warehouseValue)}</td>
               </tr>
@@ -162,10 +166,10 @@ function OwnerReport({ data, range }) {
 
       {data.moduleRows && (
         <div className="rsec">
-          <h2>المخزون والمشتريات والرواتب والفواتير</h2>
+          <h2>{tr('المخزون والمشتريات والرواتب والفواتير')}</h2>
           <div className="tablewrap">
             <table>
-              <thead><tr><th>المزرعة</th><th>قيمة المخزون</th><th>تحت الحد</th><th>المشتريات</th><th>مدفوع للعميل</th><th>غير مدفوع</th><th>مستحق رواتب</th></tr></thead>
+              <thead><tr><th>{tr('المزرعة')}</th><th>{tr('قيمة المخزون')}</th><th>{tr('تحت الحد')}</th><th>{tr('المشتريات')}</th><th>{tr('مدفوع للعميل')}</th><th>{tr('غير مدفوع')}</th><th>{tr('مستحق رواتب')}</th></tr></thead>
               <tbody>
                 {data.moduleRows.map((r) => (
                   <tr key={r.id}>
@@ -176,7 +180,7 @@ function OwnerReport({ data, range }) {
               </tbody>
               <tfoot>
                 <tr>
-                  <td>الإجمالي</td><td>{money(data.modulesTotal.inventoryValue)}</td><td>{num(data.modulesTotal.lowStockCount)}</td>
+                  <td>{tr('الإجمالي')}</td><td>{money(data.modulesTotal.inventoryValue)}</td><td>{num(data.modulesTotal.lowStockCount)}</td>
                   <td>{money(data.modulesTotal.purchasesTotal)}</td><td>{money(data.modulesTotal.paidTotal)}</td>
                   <td>{money(data.modulesTotal.unpaidTotal)}</td><td>{money(data.modulesTotal.payrollDue)}</td>
                 </tr>
@@ -187,12 +191,12 @@ function OwnerReport({ data, range }) {
       )}
 
       <div className="rsec">
-        <h2>مين عمل إيه</h2>
+        <h2>{tr('مين عمل إيه')}</h2>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>الاسم</th><th>الدور</th><th>عدد العمليات المسجلة</th><th>آخر عملية</th></tr></thead>
+            <thead><tr><th>{tr('الاسم')}</th><th>{tr('الدور')}</th><th>{tr('عدد العمليات المسجلة')}</th><th>{tr('آخر عملية')}</th></tr></thead>
             <tbody>
-              {data.activityByActor.length === 0 && <tr><td colSpan="4">لا يوجد نشاط</td></tr>}
+              {data.activityByActor.length === 0 && <tr><td colSpan="4">{tr('لا يوجد نشاط')}</td></tr>}
               {data.activityByActor.map((a, i) => (
                 <tr key={i}><td>{a.name}</td><td>{a.role === 'owner' ? 'صاحب المزرعة' : 'مهندس'}</td><td>{num(a.count)}</td><td>{fmtDate(a.last)}</td></tr>
               ))}
@@ -202,10 +206,10 @@ function OwnerReport({ data, range }) {
       </div>
 
       <div className="rsec">
-        <h2>آخر العمليات</h2>
+        <h2>{tr('آخر العمليات')}</h2>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>التاريخ</th><th>الشخص</th><th>العملية</th></tr></thead>
+            <thead><tr><th>{tr('التاريخ')}</th><th>{tr('الشخص')}</th><th>{tr('العملية')}</th></tr></thead>
             <tbody>
               {data.activity.slice(0, 30).map((a, i) => (
                 <tr key={i}><td>{fmtDate(a.at)}</td><td>{a.actorName}</td><td className="wrap">{a.summary}</td></tr>
@@ -219,29 +223,30 @@ function OwnerReport({ data, range }) {
 }
 
 function FarmReport({ report, modules, range }) {
+  const { t: tr } = useI18n();
   const t = report.totals;
   const f = report.farm;
   return (
     <>
       <RHead title={'تقرير مزرعة ' + f.name} sub={[f.governorate, f.areaFeddan ? num1(f.areaFeddan) + ' فدان' : '', f.produce].filter(Boolean).join(' · ')} />
       <div className="totals">
-        <div className="stat"><div className="k">الداخل</div><div className="v good">{money(t.revenue)}</div></div>
-        <div className="stat"><div className="k">الخارج</div><div className="v bad">{money(t.expenses)}</div></div>
-        <div className="stat"><div className="k">الصافي</div><div className="v">{money(t.net)}</div></div>
-        <div className="stat"><div className="k">تكلفة المبيدات</div><div className="v">{money(t.pesticideCost)}</div></div>
-        <div className="stat"><div className="k">قيمة المخزن</div><div className="v">{money(t.warehouseValue)}</div></div>
-        <div className="stat"><div className="k">الزيارات</div><div className="v">{num(t.visits)}</div></div>
-        <div className="stat"><div className="k">ساعات الزيارات</div><div className="v">{num1(t.visitHours)}</div></div>
-        <div className="stat"><div className="k">المهندسون</div><div className="v" style={{ fontSize: 12 }}>{f.engineers.join('، ') || '—'}</div></div>
+        <div className="stat"><div className="k">{tr('الداخل')}</div><div className="v good">{money(t.revenue)}</div></div>
+        <div className="stat"><div className="k">{tr('الخارج')}</div><div className="v bad">{money(t.expenses)}</div></div>
+        <div className="stat"><div className="k">{tr('الصافي')}</div><div className="v">{money(t.net)}</div></div>
+        <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
+        <div className="stat"><div className="k">{tr('قيمة المخزن')}</div><div className="v">{money(t.warehouseValue)}</div></div>
+        <div className="stat"><div className="k">{tr('الزيارات')}</div><div className="v">{num(t.visits)}</div></div>
+        <div className="stat"><div className="k">{tr('ساعات الزيارات')}</div><div className="v">{num1(t.visitHours)}</div></div>
+        <div className="stat"><div className="k">{tr('المهندسون')}</div><div className="v" style={{ fontSize: 12 }}>{f.engineers.join('، ') || '—'}</div></div>
       </div>
 
       <div className="rsec">
-        <h2>بيانات المزرعة</h2>
+        <h2>{tr('بيانات المزرعة')}</h2>
         <div className="tablewrap">
           <table>
             <tbody>
-              <tr><th>التربة</th><td>{f.soilType || '—'}</td><th>الري</th><td>{f.waterSource || '—'}</td></tr>
-              <tr><th>المحاصيل</th><td colSpan="3" className="wrap">{(f.crops || []).map((c) => c.name + ' (' + num1(c.areaFeddan) + ' فدان)').join('، ') || '—'}</td></tr>
+              <tr><th>{tr('التربة')}</th><td>{f.soilType || '—'}</td><th>{tr('الري')}</th><td>{f.waterSource || '—'}</td></tr>
+              <tr><th>{tr('المحاصيل')}</th><td colSpan="3" className="wrap">{(f.crops || []).map((c) => c.name + ' (' + num1(c.areaFeddan) + ' فدان)').join('، ') || '—'}</td></tr>
             </tbody>
           </table>
         </div>
@@ -317,6 +322,7 @@ function FarmReport({ report, modules, range }) {
 }
 
 function SectionReport({ report, modules, section, range }) {
+  const { t: tr } = useI18n();
   const f = report.farm;
   const t = report.totals;
   const mt = (modules && modules.totals) || {};
@@ -332,7 +338,7 @@ function SectionReport({ report, modules, section, range }) {
     invoices: { title: 'الفواتير', rows: (modules && modules.invoices) || [], head: ['الفاتورة', 'العميل', 'التاريخ', 'الإجمالي', 'الحالة'], render: (v) => [v.invoiceNo || '—', v.customerName, fmtDate(v.date), money(v.total), v.status === 'paid' ? 'مدفوعة' : 'غير مدفوعة'], total: 'مدفوع: ' + money(mt.paidTotal || 0) + ' — غير مدفوع: ' + money(mt.unpaidTotal || 0) }
   };
   const cfg = map[section];
-  if (!cfg) return <div className="empty">قسم غير معروف</div>;
+  if (!cfg) return <div className="empty">{tr('قسم غير معروف')}</div>;
   return (
     <>
       <RHead title={SECTION_TITLES[section] + ' — ' + f.name} sub={[f.governorate, f.areaFeddan ? num1(f.areaFeddan) + ' فدان' : ''].filter(Boolean).join(' · ')} />
@@ -344,25 +350,26 @@ function SectionReport({ report, modules, section, range }) {
 }
 
 function EngineerReport({ data, range }) {
+  const { t: tr } = useI18n();
   const t = data.totals;
   return (
     <>
       <RHead title={'تقرير شغل المهندس ' + data.engineer.name} sub={[data.engineer.title, data.engineer.specialty, data.engineer.phone].filter(Boolean).join(' · ')} />
       <div className="totals">
-        <div className="stat"><div className="k">المزارع المسندة</div><div className="v">{num(t.farms)}</div></div>
-        <div className="stat"><div className="k">الزيارات</div><div className="v">{num(t.visits)}</div></div>
-        <div className="stat"><div className="k">ساعات العمل</div><div className="v">{num1(t.hours)}</div></div>
-        <div className="stat"><div className="k">المبيدات المسجلة</div><div className="v">{num(t.pesticides)}</div></div>
-        <div className="stat"><div className="k">تكلفة المبيدات</div><div className="v">{money(t.pesticideCost)}</div></div>
-        <div className="stat"><div className="k">مصاريف سجلها</div><div className="v">{money(t.expenseTotal)}</div></div>
-        <div className="stat"><div className="k">عدد العمليات</div><div className="v">{num(t.actions)}</div></div>
+        <div className="stat"><div className="k">{tr('المزارع المسندة')}</div><div className="v">{num(t.farms)}</div></div>
+        <div className="stat"><div className="k">{tr('الزيارات')}</div><div className="v">{num(t.visits)}</div></div>
+        <div className="stat"><div className="k">{tr('ساعات العمل')}</div><div className="v">{num1(t.hours)}</div></div>
+        <div className="stat"><div className="k">{tr('المبيدات المسجلة')}</div><div className="v">{num(t.pesticides)}</div></div>
+        <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
+        <div className="stat"><div className="k">{tr('مصاريف سجلها')}</div><div className="v">{money(t.expenseTotal)}</div></div>
+        <div className="stat"><div className="k">{tr('عدد العمليات')}</div><div className="v">{num(t.actions)}</div></div>
       </div>
 
       <div className="rsec">
-        <h2>المزارع المسندة</h2>
+        <h2>{tr('المزارع المسندة')}</h2>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>المزرعة</th><th>المحافظة</th><th>المساحة</th></tr></thead>
+            <thead><tr><th>{tr('المزرعة')}</th><th>{tr('المحافظة')}</th><th>{tr('المساحة')}</th></tr></thead>
             <tbody>
               {data.farms.map((f) => <tr key={f.id}><td>{f.name}</td><td>{f.governorate || '—'}</td><td>{num1(f.areaFeddan)} فدان</td></tr>)}
             </tbody>

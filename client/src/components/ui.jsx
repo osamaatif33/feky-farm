@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { tr } from '../lib.js';
 
 const PATHS = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -93,13 +94,13 @@ export function Field({ field, value, onChange }) {
   };
   return (
     <div className={'field' + (field.full ? ' full' : '')}>
-      <label htmlFor={field.name}>{field.label}{field.required ? ' *' : ''}</label>
+      <label htmlFor={field.name}>{tr(field.label)}{field.required ? ' *' : ''}</label>
       {field.type === 'textarea' ? (
         <textarea {...common} />
       ) : field.type === 'select' ? (
         <select {...common}>
           {(field.options || []).map((o) => (
-            <option key={o} value={o}>{(field.labels && field.labels[o]) || o}</option>
+            <option key={o} value={o}>{tr((field.labels && field.labels[o]) || o)}</option>
           ))}
         </select>
       ) : (

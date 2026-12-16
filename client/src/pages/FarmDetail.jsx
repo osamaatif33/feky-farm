@@ -10,6 +10,7 @@ import {
   CROP_STATUS, ENTRY_FORMS, EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES,
   fmtDate, money, num, num1, today
 } from '../lib.js';
+import { useI18n } from '../i18n.jsx';
 
 const TABS = [
   { key: 'overview', label: 'نظرة عامة' },
@@ -27,6 +28,7 @@ const TABS = [
 ];
 
 export default function FarmDetail() {
+  const { t } = useI18n();
   const { id } = useParams();
   const { user } = useAuth();
   const [farm, setFarm] = useState(null);
@@ -136,8 +138,8 @@ export default function FarmDetail() {
             <small>{[farm.governorate, farm.areaFeddan ? num1(farm.areaFeddan) + ' فدان' : '', farm.soilType, farm.waterSource].filter(Boolean).join(' · ')}</small>
           </div>
           <div className="row">
-            <Link className="btn btn-sm" to={'/reports/farm/' + id}><Icon name="chart" size={15} /> تقرير المزرعة</Link>
-            {canEdit && <button className="btn btn-sm" onClick={() => setEditFarm(true)}><Icon name="edit" size={15} /> تعديل</button>}
+            <Link className="btn btn-sm" to={'/reports/farm/' + id}><Icon name="chart" size={15} /> {t('تقرير المزرعة')}</Link>
+            {canEdit && <button className="btn btn-sm" onClick={() => setEditFarm(true)}><Icon name="edit" size={15} /> {t('تعديل')}</button>}
           </div>
         </div>
         <div className="grid stats" style={{ marginTop: 12 }}>
@@ -159,20 +161,20 @@ export default function FarmDetail() {
       {tab === 'overview' && (
         <div className="stack">
           <div className="card">
-            <h2 style={{ marginBottom: 8 }}>عن المزرعة</h2>
+            <h2 style={{ marginBottom: 8 }}>{t('عن المزرعة')}</h2>
             <dl className="kv">
-              <dt>الوصف</dt><dd style={{ fontWeight: 400 }}>{farm.description || '—'}</dd>
-              <dt>تنتج</dt><dd>{farm.produce || '—'}</dd>
-              <dt>سنة الإنشاء</dt><dd>{farm.establishedYear || '—'}</dd>
-              <dt>ملاحظات</dt><dd style={{ fontWeight: 400 }}>{farm.notes || '—'}</dd>
+              <dt>{t('الوصف')}</dt><dd style={{ fontWeight: 400 }}>{farm.description || '—'}</dd>
+              <dt>{t('تنتج')}</dt><dd>{farm.produce || '—'}</dd>
+              <dt>{t('سنة الإنشاء')}</dt><dd>{farm.establishedYear || '—'}</dd>
+              <dt>{t('ملاحظات')}</dt><dd style={{ fontWeight: 400 }}>{farm.notes || '—'}</dd>
             </dl>
           </div>
           <div className="card pad0">
-            <div className="cardhead" style={{ padding: '12px 14px 0' }}><h2>المحاصيل</h2></div>
+            <div className="cardhead" style={{ padding: '12px 14px 0' }}><h2>{t('المحاصيل')}</h2></div>
             {(!farm.crops || farm.crops.length === 0) ? <Empty text="لا محاصيل مسجلة" /> : (
               <div className="tablewrap">
                 <table>
-                  <thead><tr><th>المحصول</th><th>المساحة</th><th>الزراعة</th><th>حصاد متوقع</th><th>الحالة</th></tr></thead>
+                  <thead><tr><th>{t('المحصول')}</th><th>{t('المساحة')}</th><th>{t('الزراعة')}</th><th>{t('حصاد متوقع')}</th><th>{t('الحالة')}</th></tr></thead>
                   <tbody>
                     {farm.crops.map((c, i) => (
                       <tr key={i}>
@@ -200,8 +202,8 @@ export default function FarmDetail() {
           <div className="spread" style={{ padding: '12px 14px' }}>
             <h2>{tabs.find((t) => t.key === tab)?.label}</h2>
             <div className="row">
-              <Link className="btn btn-sm" to={'/reports/farm/' + id + '/' + tab}>تقرير القسم</Link>
-              <button className="btn btn-main btn-sm" onClick={() => openForm(tab)}><Icon name="plus" size={15} /> إضافة</button>
+              <Link className="btn btn-sm" to={'/reports/farm/' + id + '/' + tab}>{t('تقرير القسم')}</Link>
+              <button className="btn btn-main btn-sm" onClick={() => openForm(tab)}><Icon name="plus" size={15} /> {t('إضافة')}</button>
             </div>
           </div>
           {loadingItems ? <Spinner /> : items.length === 0 ? <Empty text="لا توجد سجلات" /> : (
@@ -215,7 +217,7 @@ export default function FarmDetail() {
       {tab === 'activity' && (
         <div className="card pad0">
           <div className="cardhead" style={{ padding: '12px 14px 0' }}>
-            <h2>سجل النشاط</h2><small>سجل غير قابل للتعديل</small>
+            <h2>{t('سجل النشاط')}</h2><small>{t('سجل غير قابل للتعديل')}</small>
           </div>
           {loadingItems ? <Spinner /> : items.length === 0 ? <Empty /> : (
             <div className="list">
@@ -236,7 +238,7 @@ export default function FarmDetail() {
       {tab === 'team' && (
         <div className="stack">
           <div className="card">
-            <h2 style={{ marginBottom: 8 }}>المهندسون المسندون لهذه المزرعة</h2>
+            <h2 style={{ marginBottom: 8 }}>{t('المهندسون المسندون لهذه المزرعة')}</h2>
             {farm.engineers?.length === 0 && <Empty text="لا يوجد مهندس مسند" />}
             <div className="list">
               {(farm.engineers || []).map((e) => (
@@ -245,23 +247,23 @@ export default function FarmDetail() {
                     <div className="main-txt">{e.name}</div>
                     <div className="sub">{[e.title, e.specialty, e.phone].filter(Boolean).join(' · ')}</div>
                   </div>
-                  <button className="btn btn-danger btn-sm" onClick={() => unassign(e._id)}>إزالة</button>
+                  <button className="btn btn-danger btn-sm" onClick={() => unassign(e._id)}>{t('إزالة')}</button>
                 </div>
               ))}
             </div>
           </div>
           <div className="card">
-            <h2 style={{ marginBottom: 8 }}>إسناد مهندس</h2>
+            <h2 style={{ marginBottom: 8 }}>{t('إسناد مهندس')}</h2>
             <div className="field">
-              <label>اختر مهندساً</label>
+              <label>{t('اختر مهندساً')}</label>
               <select defaultValue="" onChange={(e) => { if (e.target.value) assign(e.target.value); }}>
-                <option value="">— اختر —</option>
+                <option value="">{t('— اختر —')}</option>
                 {(team?.engineers || []).filter((e) => !(farm.engineers || []).some((x) => x._id === e.id)).map((e) => (
                   <option key={e.id} value={e.id}>{e.name} — {e.specialty || 'مهندس زراعي'}</option>
                 ))}
               </select>
             </div>
-            <p className="hint">المهندس يرى فقط المزارع المسندة إليه.</p>
+            <p className="hint">{t('المهندس يرى فقط المزارع المسندة إليه.')}</p>
           </div>
         </div>
       )}
@@ -269,7 +271,7 @@ export default function FarmDetail() {
       <Modal open={!!form} title={form ? ENTRY_FORMS[form].title : ''} onClose={() => setForm(null)}
         footer={<>
           <button className="btn btn-main" onClick={saveEntry} disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
-          <button className="btn" onClick={() => setForm(null)}>إلغاء</button>
+          <button className="btn" onClick={() => setForm(null)}>{t('إلغاء')}</button>
         </>}>
         {saveErr && <div className="err">{saveErr}</div>}
         {form && <FormFields fields={ENTRY_FORMS[form].fields} values={values} onChange={(k, v) => setValues((s) => ({ ...s, [k]: v }))} />}
@@ -284,6 +286,7 @@ export default function FarmDetail() {
 }
 
 function EntryRow({ kind, item, onDelete }) {
+  const { t } = useI18n();
   let title = '';
   let sub = '';
   let amount = null;
@@ -318,7 +321,7 @@ function EntryRow({ kind, item, onDelete }) {
   return (
     <div className="list-item">
       <div style={{ minWidth: 0 }}>
-        <div className="main-txt">{title} {low && <span className="chip bad">تحت الحد</span>}</div>
+        <div className="main-txt">{title} {low && <span className="chip bad">{t('تحت الحد')}</span>}</div>
         <div className="sub" style={{ maxWidth: 520 }}>{sub}</div>
         <div className="sub">{fmtDate(date)}</div>
       </div>

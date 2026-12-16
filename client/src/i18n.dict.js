@@ -1,5 +1,7 @@
+import { EN_EXTRA } from './i18n.dict.extra.js';
+
 // Arabic -> English dictionary. Keys are the Arabic source strings used in the UI.
-export const EN = {
+const BASE = {
   'أهلاً،': 'Welcome,',
   'مزرعة': 'farms',
   'المهندس': 'Engineer',
@@ -104,3 +106,5 @@ export const EN = {
   'منذ {n} يوم': '{n} d ago',
   'منذ {n} شهر': '{n} mo ago'
 };
+
+export const EN = { ...BASE, ...EN_EXTRA };

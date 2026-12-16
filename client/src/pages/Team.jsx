@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Empty, ErrorBox, Icon, Modal, Spinner } from '../components/ui.jsx';
+import { useI18n } from '../i18n.jsx';
 
 export default function Team() {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -47,33 +49,33 @@ export default function Team() {
   return (
     <div className="stack">
       <div className="spread">
-        <h2>الفريق والمهندسون</h2>
-        <button className="btn btn-main" onClick={() => setShowAdd(true)}><Icon name="plus" size={16} /> مهندس جديد</button>
+        <h2>{t('الفريق والمهندسون')}</h2>
+        <button className="btn btn-main" onClick={() => setShowAdd(true)}><Icon name="plus" size={16} /> {t('مهندس جديد')}</button>
       </div>
 
       <div className="card">
-        <h2 style={{ marginBottom: 8 }}>إسناد مهندس لمزرعة</h2>
+        <h2 style={{ marginBottom: 8 }}>{t('إسناد مهندس لمزرعة')}</h2>
         <div className="formgrid">
           <div className="field">
-            <label>المزرعة</label>
+            <label>{t('المزرعة')}</label>
             <select value={assignFarm} onChange={(e) => setAssignFarm(e.target.value)}>
-              <option value="">— اختر مزرعة —</option>
+              <option value="">{t('— اختر مزرعة —')}</option>
               {data.farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
           </div>
           <div className="field">
-            <label>المهندس</label>
+            <label>{t('المهندس')}</label>
             <select value={assignEng} onChange={(e) => setAssignEng(e.target.value)}>
-              <option value="">— اختر مهندساً —</option>
+              <option value="">{t('— اختر مهندساً —')}</option>
               {data.engineers.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
           </div>
         </div>
-        <button className="btn btn-main" onClick={assign} disabled={!assignFarm || !assignEng}>إسناد</button>
-        <p className="hint" style={{ marginTop: 8 }}>المهندس يرى فقط المزارع المسندة إليه، وكل ما يسجله يظهر في سجل المزرعة.</p>
+        <button className="btn btn-main" onClick={assign} disabled={!assignFarm || !assignEng}>{t('إسناد')}</button>
+        <p className="hint" style={{ marginTop: 8 }}>{t('المهندس يرى فقط المزارع المسندة إليه، وكل ما يسجله يظهر في سجل المزرعة.')}</p>
       </div>
 
-      <div className="section-title">المهندسون</div>
+      <div className="section-title">{t('المهندسون')}</div>
       {data.engineers.length === 0 ? <div className="card"><Empty text="لا مهندسين" /></div> : (
         <div className="grid two">
           {data.engineers.map((e) => (
@@ -86,8 +88,8 @@ export default function Team() {
                 </div>
               </div>
               <div style={{ marginTop: 10 }}>
-                <div className="hint">المزارع المسندة</div>
-                {(e.farms || []).length === 0 ? <div className="sub" style={{ fontSize: 12 }}>لا مزارع</div> : (
+                <div className="hint">{t('المزارع المسندة')}</div>
+                {(e.farms || []).length === 0 ? <div className="sub" style={{ fontSize: 12 }}>{t('لا مزارع')}</div> : (
                   <div className="row" style={{ marginTop: 6 }}>
                     {e.farms.map((f) => (
                       <span key={f.id} className="chip">
@@ -102,14 +104,14 @@ export default function Team() {
                 )}
               </div>
               <div className="row" style={{ marginTop: 10 }}>
-                <a className="btn btn-sm" href={'/reports/engineer/' + e.id}>تقرير شغله</a>
+                <a className="btn btn-sm" href={'/reports/engineer/' + e.id}>{t('تقرير شغله')}</a>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <div className="section-title">كل المزارع</div>
+      <div className="section-title">{t('كل المزارع')}</div>
       <div className="card pad0">
         <div className="list">
           {data.farms.map((f) => (
@@ -128,15 +130,15 @@ export default function Team() {
       <Modal open={showAdd} title="مهندس جديد" onClose={() => setShowAdd(false)}
         footer={<>
           <button className="btn btn-main" onClick={addEngineer} disabled={busy}>{busy ? 'جاري الحفظ…' : 'إضافة'}</button>
-          <button className="btn" onClick={() => setShowAdd(false)}>إلغاء</button>
+          <button className="btn" onClick={() => setShowAdd(false)}>{t('إلغاء')}</button>
         </>}>
         {formErr && <div className="err">{formErr}</div>}
-        <div className="field"><label>الاسم *</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-        <div className="field"><label>البريد الإلكتروني *</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-        <div className="field"><label>كلمة المرور * (٦ أحرف على الأقل)</label><input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
-        <div className="field"><label>التليفون</label><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-        <div className="field"><label>المسمى</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-        <div className="field"><label>التخصص</label><input value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })} /></div>
+        <div className="field"><label>{t('الاسم *')}</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+        <div className="field"><label>{t('البريد الإلكتروني *')}</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+        <div className="field"><label>{t('كلمة المرور * (٦ أحرف على الأقل)')}</label><input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+        <div className="field"><label>{t('التليفون')}</label><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+        <div className="field"><label>{t('المسمى')}</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
+        <div className="field"><label>{t('التخصص')}</label><input value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })} /></div>
       </Modal>
     </div>
   );

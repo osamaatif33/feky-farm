@@ -1,21 +1,27 @@
+import { EN } from './i18n.dict.js';
+
+export let LANG = 'ar';
+export function setLibLang(l) { LANG = l; }
+export const tr = (x) => (LANG === 'en' ? (EN[x] || x) : x);
+
 const nf = new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 1 });
 
-export const money = (n) => nf.format(Math.round(Number(n) || 0)) + ' ج.م';
-export const num = (n) => nf.format(Number(n) || 0);
-export const num1 = (n) => nf1.format(Number(n) || 0);
+export const money = (n) => (LANG === 'en' ? new Intl.NumberFormat('en-US').format(Math.round(Number(n) || 0)) + ' EGP' : nf.format(Math.round(Number(n) || 0)) + ' ج.م');
+export const num = (n) => (LANG === 'en' ? new Intl.NumberFormat('en-US').format(Number(n) || 0) : nf.format(Number(n) || 0));
+export const num1 = (n) => (LANG === 'en' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(Number(n) || 0) : nf1.format(Number(n) || 0));
 
 export const fmtDate = (d) => {
   if (!d) return '—';
   const dt = new Date(d);
   if (Number.isNaN(dt.getTime())) return '—';
-  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(dt);
+  return new Intl.DateTimeFormat(LANG === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(dt);
 };
 export const fmtShort = (d) => {
   if (!d) return '—';
   const dt = new Date(d);
   if (Number.isNaN(dt.getTime())) return '—';
-  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(dt);
+  return new Intl.DateTimeFormat(LANG === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(dt);
 };
 export const isoDay = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 

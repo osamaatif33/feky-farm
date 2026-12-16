@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, getToken } from './api.js';
 import { EN } from './i18n.dict.js';
+import { setLibLang } from './lib.js';
 
 const I18nContext = createContext(null);
 const LS_LANG = 'agricore_lang';
@@ -20,7 +21,7 @@ export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(() => localStorage.getItem(LS_LANG) || 'ar');
   const [theme, setThemeState] = useState(() => localStorage.getItem(LS_THEME) || 'light');
 
-  useEffect(() => { applyDocument(lang, theme); }, [lang, theme]);
+  useEffect(() => { applyDocument(lang, theme); setLibLang(lang); }, [lang, theme]);
 
   useEffect(() => {
     if (!getToken()) return;

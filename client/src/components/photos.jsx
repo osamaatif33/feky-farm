@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, getToken } from '../api.js';
 import { Empty, ErrorBox, Icon, Modal, Spinner } from './ui.jsx';
 import { fmtDate } from '../lib.js';
+import { useI18n } from '../i18n.jsx';
 
 const KIND_LABEL = { gallery: 'معرض', movement: 'حركة مخزون', visit: 'زيارة', expense: 'مصرف', invoice: 'فاتورة', purchase: 'شراء' };
 const MAX_EDGE = 1600;
 const MAX_BYTES = 1.6 * 1024 * 1024;
 
 export function compressImage(file) {
+  const { t } = useI18n();
   return new Promise((resolve) => {
     if (!file || !/^image\//.test(file.type)) {
       resolve({ error: 'الملف "' + (file?.name || '') + '" ليس صورة' });
@@ -49,6 +51,7 @@ export function compressImage(file) {
 }
 
 export function AuthImage({ url, alt = '', style, className }) {
+  const { t } = useI18n();
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -61,7 +64,7 @@ export function AuthImage({ url, alt = '', style, className }) {
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; if (revoked) URL.revokeObjectURL(revoked); };
   }, [url]);
-  if (failed) return <div className={className} style={{ ...style, display: 'grid', placeItems: 'center', background: 'var(--bg)', color: 'var(--soft)', fontSize: 11 }}>تعذر تحميل الصورة</div>;
+  if (failed) return <div className={className} style={{ ...style, display: 'grid', placeItems: 'center', background: 'var(--bg)', color: 'var(--soft)', fontSize: 11 }}>{t('تعذر تحميل الصورة')}</div>;
   if (!src) return <div className={className} style={{ ...style, background: 'var(--bg)' }} />;
   return <img src={src} alt={alt} className={className} style={style} />;
 }
@@ -126,6 +129,7 @@ export async function uploadPhotos(farmId, kind, files, meta = {}) {
 }
 
 export function PhotoGrid({ photos, onOpen, onDelete }) {
+  const { t } = useI18n();
   if (!photos || photos.length === 0) return <Empty text="لا صور بعد" />;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}>
@@ -139,7 +143,7 @@ export function PhotoGrid({ photos, onOpen, onDelete }) {
             <div style={{ fontSize: 10.5, color: 'var(--soft)' }}>{fmtDate(p.date)}</div>
             <div style={{ fontSize: 10.5, color: 'var(--soft)' }}>{p.uploaderName}{p.uploaderRole === 'engineer' ? ' · مهندس' : ''}</div>
             {onDelete && (
-              <button type="button" className="btn btn-sm" style={{ marginTop: 4, padding: '2px 6px', fontSize: 10.5 }} onClick={() => onDelete(p)}>حذف</button>
+              <button type="button" className="btn btn-sm" style={{ marginTop: 4, padding: '2px 6px', fontSize: 10.5 }} onClick={() => onDelete(p)}>{t('حذف')}</button>
             )}
           </div>
         </div>
@@ -149,9 +153,10 @@ export function PhotoGrid({ photos, onOpen, onDelete }) {
 }
 
 export function Lightbox({ photo, onClose }) {
+  const { t } = useI18n();
   return (
     <Modal open={!!photo} title={photo ? (photo.title || 'صورة') : ''} onClose={onClose}
-      footer={<button className="btn" onClick={onClose}>إغلاق</button>}>
+      footer={<button className="btn" onClick={onClose}>{t('إغلاق')}</button>}>
       {photo && (
         <div>
           <AuthImage url={photo.url} style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 10, background: 'var(--bg)' }} />
@@ -165,6 +170,7 @@ export function Lightbox({ photo, onClose }) {
 }
 
 export function GalleryTab({ farmId, canEdit }) {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [files, setFiles] = useState([]);
@@ -198,8 +204,8 @@ export function GalleryTab({ farmId, canEdit }) {
   return (
     <div className="stack">
       <div className="spread">
-        <h2>معرض صور المزرعة</h2>
-        <button className="btn btn-main" onClick={() => setShowForm(true)}><Icon name="plus" size={16} /> صور جديدة</button>
+        <h2>{t('معرض صور المزرعة')}</h2>
+        <button className="btn btn-main" onClick={() => setShowForm(true)}><Icon name="plus" size={16} /> {t('صور جديدة')}</button>
       </div>
       <div className="card">
         <small>{photos.length} صورة · صور صاحب المزرعة والمهندسين، كل صورة بتاريخها واسم من رفعها.</small>
@@ -210,12 +216,12 @@ export function GalleryTab({ farmId, canEdit }) {
       </div>
 
       <Modal open={showForm} title="رفع صور" onClose={() => setShowForm(false)}
-        footer={<><button className="btn btn-main" onClick={save} disabled={busy || files.length === 0}>{busy ? 'جاري الرفع…' : 'رفع'}</button><button className="btn" onClick={() => setShowForm(false)}>إلغاء</button></>}>
+        footer={<><button className="btn btn-main" onClick={save} disabled={busy || files.length === 0}>{busy ? 'جاري الرفع…' : 'رفع'}</button><button className="btn" onClick={() => setShowForm(false)}>{t('إلغاء')}</button></>}>
         <div className="formgrid">
-          <div className="field"><label>عنوان الصورة</label><input value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} placeholder="مثال: حالة القمح بعد الرش" /></div>
-          <div className="field"><label>التاريخ</label><input type="date" value={meta.date} onChange={(e) => setMeta({ ...meta, date: e.target.value })} /></div>
+          <div className="field"><label>{t('عنوان الصورة')}</label><input value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} placeholder="مثال: حالة القمح بعد الرش" /></div>
+          <div className="field"><label>{t('التاريخ')}</label><input type="date" value={meta.date} onChange={(e) => setMeta({ ...meta, date: e.target.value })} /></div>
         </div>
-        <div className="field"><label>وصف قصير</label><textarea value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} /></div>
+        <div className="field"><label>{t('وصف قصير')}</label><textarea value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} /></div>
         <PhotoPicker files={files} setFiles={setFiles} label="الصور (حتى ١٠ صور، تُصغَّر في المتصفح قبل الرفع)" />
       </Modal>
 

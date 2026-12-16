@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, FormFields, Icon, Modal, Spinner } from '../components/ui.jsx';
 import { money, num1, fmtDate, CROP_STATUS } from '../lib.js';
+import { useI18n } from '../i18n.jsx';
 
 const FARM_FIELDS = [
   { name: 'name', label: 'اسم المزرعة', type: 'text', required: true },
@@ -18,30 +19,31 @@ const FARM_FIELDS = [
 ];
 
 export function CropsEditor({ crops, setCrops }) {
+  const { t } = useI18n();
   const add = () => setCrops([...crops, { name: '', areaFeddan: '', plantingDate: '', expectedHarvestDate: '', status: 'growing' }]);
   const upd = (i, k, v) => setCrops(crops.map((c, idx) => (idx === i ? { ...c, [k]: v } : c)));
   const del = (i) => setCrops(crops.filter((_, idx) => idx !== i));
   return (
     <div style={{ marginTop: 6 }}>
       <div className="spread" style={{ marginBottom: 6 }}>
-        <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--soft)' }}>المحاصيل</label>
-        <button type="button" className="btn btn-sm" onClick={add}><Icon name="plus" size={14} /> محصول</button>
+        <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--soft)' }}>{t('المحاصيل')}</label>
+        <button type="button" className="btn btn-sm" onClick={add}><Icon name="plus" size={14} /> {t('محصول')}</button>
       </div>
-      {crops.length === 0 && <div className="hint">لا محاصيل مضافة</div>}
+      {crops.length === 0 && <div className="hint">{t('لا محاصيل مضافة')}</div>}
       {crops.map((c, i) => (
         <div key={i} className="card" style={{ padding: 10, marginBottom: 8 }}>
           <div className="formgrid">
-            <div className="field"><label>المحصول</label><input value={c.name || ''} onChange={(e) => upd(i, 'name', e.target.value)} /></div>
-            <div className="field"><label>المساحة (فدان)</label><input type="number" step="0.5" value={c.areaFeddan || ''} onChange={(e) => upd(i, 'areaFeddan', e.target.value)} /></div>
-            <div className="field"><label>تاريخ الزراعة</label><input type="date" value={(c.plantingDate || '').slice(0, 10)} onChange={(e) => upd(i, 'plantingDate', e.target.value)} /></div>
-            <div className="field"><label>حصاد متوقع</label><input type="date" value={(c.expectedHarvestDate || '').slice(0, 10)} onChange={(e) => upd(i, 'expectedHarvestDate', e.target.value)} /></div>
-            <div className="field"><label>الحالة</label>
+            <div className="field"><label>{t('المحصول')}</label><input value={c.name || ''} onChange={(e) => upd(i, 'name', e.target.value)} /></div>
+            <div className="field"><label>{t('المساحة (فدان)')}</label><input type="number" step="0.5" value={c.areaFeddan || ''} onChange={(e) => upd(i, 'areaFeddan', e.target.value)} /></div>
+            <div className="field"><label>{t('تاريخ الزراعة')}</label><input type="date" value={(c.plantingDate || '').slice(0, 10)} onChange={(e) => upd(i, 'plantingDate', e.target.value)} /></div>
+            <div className="field"><label>{t('حصاد متوقع')}</label><input type="date" value={(c.expectedHarvestDate || '').slice(0, 10)} onChange={(e) => upd(i, 'expectedHarvestDate', e.target.value)} /></div>
+            <div className="field"><label>{t('الحالة')}</label>
               <select value={c.status || 'growing'} onChange={(e) => upd(i, 'status', e.target.value)}>
                 {Object.entries(CROP_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
             <div className="field" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-danger btn-sm" onClick={() => del(i)}><Icon name="trash" size={14} /> حذف</button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => del(i)}><Icon name="trash" size={14} /> {t('حذف')}</button>
             </div>
           </div>
         </div>
@@ -51,6 +53,7 @@ export function CropsEditor({ crops, setCrops }) {
 }
 
 export function FarmForm({ open, onClose, onSaved, initial }) {
+  const { t } = useI18n();
   const empty = { name: '', governorate: '', areaFeddan: '', soilType: 'طينية', waterSource: 'ري بالغمر', establishedYear: '', produce: '', description: '', notes: '' };
   const [values, setValues] = useState(empty);
   const [crops, setCrops] = useState([]);
@@ -90,7 +93,7 @@ export function FarmForm({ open, onClose, onSaved, initial }) {
     <Modal open={open} title={initial ? 'تعديل بيانات المزرعة' : 'مزرعة جديدة'} onClose={onClose}
       footer={<>
         <button className="btn btn-main" onClick={save} disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
-        <button className="btn" onClick={onClose}>إلغاء</button>
+        <button className="btn" onClick={onClose}>{t('إلغاء')}</button>
       </>}>
       {err && <div className="err">{err}</div>}
       <FormFields fields={FARM_FIELDS} values={values} onChange={change} />
@@ -100,6 +103,7 @@ export function FarmForm({ open, onClose, onSaved, initial }) {
 }
 
 export default function Farms() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
@@ -116,7 +120,7 @@ export default function Farms() {
       <div className="spread">
         <h2>{user.role === 'owner' ? 'المزارع' : 'المزارع المسندة إليّ'}</h2>
         {user.role === 'owner' && (
-          <button className="btn btn-main" onClick={() => setShowForm(true)}><Icon name="plus" size={16} /> مزرعة جديدة</button>
+          <button className="btn btn-main" onClick={() => setShowForm(true)}><Icon name="plus" size={16} /> {t('مزرعة جديدة')}</button>
         )}
       </div>
 
@@ -139,8 +143,8 @@ export default function Farms() {
               </div>
               {f.engineers?.length > 0 && <div className="sub" style={{ marginTop: 8, fontSize: 12 }}>المهندس: {f.engineers.map((e) => e.name).join('، ')}</div>}
               <div className="row" style={{ marginTop: 12 }}>
-                <Link className="btn btn-soft btn-sm" to={'/farms/' + f._id}>فتح المزرعة</Link>
-                <Link className="btn btn-sm" to={'/reports/farm/' + f._id}>تقرير</Link>
+                <Link className="btn btn-soft btn-sm" to={'/farms/' + f._id}>{t('فتح المزرعة')}</Link>
+                <Link className="btn btn-sm" to={'/reports/farm/' + f._id}>{t('تقرير')}</Link>
               </div>
             </div>
           ))}
