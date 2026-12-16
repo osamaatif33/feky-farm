@@ -780,9 +780,23 @@ async function migrateDemoEmails() {
   }
 }
 
+async function renameDemoOwner() {
+  const from = 'أسامة عاطف';
+  const to = 'أحمد فتحي';
+  const u = await User.updateOne({ name: from }, { $set: { name: to } });
+  const a = await Activity.updateMany({ actorName: from }, { $set: { actorName: to } });
+  const au = await Audit.updateMany({ actorName: from }, { $set: { actorName: to } });
+  const ph = await Photo.updateMany({ uploaderName: from }, { $set: { uploaderName: to } });
+  const ms = await Message.updateMany({ fromName: from }, { $set: { fromName: to } });
+  if (u.modifiedCount || a.modifiedCount || au.modifiedCount || ph.modifiedCount || ms.modifiedCount) {
+    console.log('[migrate] owner renamed:', u.modifiedCount, 'user,', a.modifiedCount, 'activity,', au.modifiedCount, 'audit,', ph.modifiedCount, 'photos,', ms.modifiedCount, 'messages');
+  }
+}
+
 async function main() {
   await connectDb();
   await migrateDemoEmails();
+  await renameDemoOwner();
   const count = await User.countDocuments();
   if (count === 0) {
     console.log('[seed] empty database, seeding demo data');

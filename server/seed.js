@@ -8,7 +8,7 @@ export async function seed() {
   const pass = await bcrypt.hash('demo1234', 10);
 
   const owner = await User.create({
-    name: 'أسامة عاطف', email: 'owner@agricore.app', passwordHash: pass, role: 'owner',
+    name: 'أحمد فتحي', email: 'owner@agricore.app', passwordHash: pass, role: 'owner',
     phone: '+201280146600', title: 'صاحب المزرعة', bio: 'يدير مزرعتين في الشرقية والبحيرة.'
   });
   const mahmoud = await User.create({
