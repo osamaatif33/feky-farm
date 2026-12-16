@@ -17,7 +17,8 @@ const PATHS = {
   money: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
   box: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   calendar: 'M4 6h16v15H4zM8 3v4m8-4v4M4 11h16',
-  spark: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18'
+  spark: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
+  chat: 'M21 12a8 8 0 0 1-8 8H8l-5 3 1.5-5.2A8 8 0 1 1 21 12z'
 };
 
 export function Icon({ name, size = 20, stroke = 1.9, className = '' }) {

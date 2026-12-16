@@ -247,3 +247,35 @@ export const Attendance = mongoose.model('Attendance', attendanceSchema);
 export const PayrollAdj = mongoose.model('PayrollAdj', payrollAdjSchema);
 export const Invoice = mongoose.model('Invoice', invoiceSchema);
 export const Photo = mongoose.model('Photo', photoSchema);
+
+const messageSchema = new Schema({
+  conversation: { type: String, required: true, index: true },
+  from: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  to: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  fromName: { type: String, default: '' },
+  fromRole: { type: String, default: '' },
+  text: { type: String, default: '', trim: true, maxlength: 2000 },
+  photo: {
+    data: Buffer,
+    mime: String,
+    size: Number
+  },
+  readAt: { type: Date, default: null, index: true }
+}, { timestamps: true });
+messageSchema.index({ conversation: 1, createdAt: -1 });
+
+const notificationSchema = new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  type: { type: String, required: true, index: true },
+  title: { type: String, default: '' },
+  body: { type: String, default: '' },
+  link: { type: String, default: '' },
+  refId: { type: String, default: '' },
+  farm: { type: Schema.Types.ObjectId, ref: 'Farm' },
+  actorName: { type: String, default: '' },
+  readAt: { type: Date, default: null, index: true }
+}, { timestamps: true });
+notificationSchema.index({ user: 1, createdAt: -1 });
+
+export const Message = mongoose.model('Message', messageSchema);
+export const Notification = mongoose.model('Notification', notificationSchema);

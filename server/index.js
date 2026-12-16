@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
+import http from 'node:http';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
@@ -9,9 +10,10 @@ import jwt from 'jsonwebtoken';
 import { connectDb } from './db.js';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice, Photo } from './models.js';
+import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice, Photo, Message, Notification } from './models.js';
 import { mountModules, farmModules } from './modules.js';
 import { mountPhotos } from './photos.js';
+import { mountChat, attachSocket, createNotifier } from './chat.js';
 
 const MODELS = { Farm, User, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice, Photo };
 import { seed } from './seed.js';
@@ -31,7 +33,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'blob:'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'ws:', 'wss:'],
       objectSrc: ["'none'"],
       frameAncestors: ["'none'"],
       baseUri: ["'self'"]
@@ -248,6 +250,18 @@ for (const [kind, cfg] of Object.entries(ENTRIES)) {
     if (kind === 'warehouse') doc.updatedBy = req.user._id;
     const created = await cfg.model.create(doc);
     await logActivity(req, req.farm._id, 'create', cfg.entity, cfg.label + ': ' + cfg.describe(created));
+    if (req.user.role === 'engineer') {
+      await notify({
+        userId: req.farm.owner,
+        type: 'report',
+        title: 'تقرير جديد من ' + req.user.name,
+        body: cfg.label + ': ' + cfg.describe(created) + ' — ' + req.farm.name,
+        link: '/farms/' + String(req.farm._id),
+        refId: String(created._id),
+        farm: req.farm._id,
+        actorName: req.user.name
+      });
+    }
     res.status(201).json({ item: created });
   }));
 
@@ -414,6 +428,26 @@ app.post('/api/farms/:id/engineers', authRequired, farmAccess, ownerOnly, wrap(a
     await req.farm.save();
     await logActivity(req, req.farm._id, 'create', 'assignment', 'أسند مزرعة ' + req.farm.name + ' إلى ' + engineer.name);
     await audit(req, 'engineer_assigned', engineer.email + ' -> ' + req.farm.name, req.user);
+    await notify({
+      userId: req.user._id,
+      type: 'assignment',
+      title: 'تم إسناد مهندس',
+      body: 'أسندت ' + req.farm.name + ' إلى ' + engineer.name,
+      link: '/farms/' + String(req.farm._id),
+      refId: String(engineer._id),
+      farm: req.farm._id,
+      actorName: req.user.name
+    });
+    await notify({
+      userId: engineer._id,
+      type: 'assignment',
+      title: 'مزرعة جديدة مسندة إليك',
+      body: 'تم إسنادك إلى ' + req.farm.name,
+      link: '/farms/' + String(req.farm._id),
+      refId: String(req.farm._id),
+      farm: req.farm._id,
+      actorName: req.user.name
+    });
   }
   res.json({ farm: req.farm });
 }));
@@ -692,8 +726,13 @@ app.get('/api/audit', authRequired, ownerOnly, wrap(async (req, res) => {
 
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
-mountModules(app, { wrap, authRequired, farmAccess, ownerOnly, logActivity, audit, models: MODELS });
+const server = http.createServer(app);
+const io = attachSocket(server, { jwtSecret: JWT_SECRET, allowedOrigins: ALLOWED_ORIGINS });
+const notify = createNotifier(io);
+
+mountModules(app, { wrap, authRequired, farmAccess, ownerOnly, logActivity, audit, notify, models: MODELS });
 mountPhotos(app, { wrap, authRequired, farmAccess, logActivity, models: MODELS });
+mountChat(app, { wrap, authRequired }, io, notify);
 
 const dist = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(dist)) {
@@ -731,7 +770,7 @@ async function main() {
     console.log('[seed] empty database, seeding demo data');
     await seed();
   }
-  app.listen(PORT, () => console.log('[web] listening on ' + PORT));
+  server.listen(PORT, () => console.log('[web] listening on ' + PORT));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

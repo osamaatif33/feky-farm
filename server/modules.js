@@ -93,6 +93,21 @@ export async function farmModules(models, farmId, from, to) {
 
 export function mountModules(app, ctx) {
   const { wrap, authRequired, farmAccess, ownerOnly, logActivity, audit, models } = ctx;
+  const notify = ctx.notify || (async () => null);
+
+  async function notifyOwner(req, label, detail, refId) {
+    if (req.user.role !== 'engineer') return;
+    await notify({
+      userId: req.farm.owner,
+      type: 'report',
+      title: 'تقرير جديد من ' + req.user.name,
+      body: label + ': ' + detail + ' — ' + req.farm.name,
+      link: '/farms/' + String(req.farm._id),
+      refId: refId ? String(refId) : '',
+      farm: req.farm._id,
+      actorName: req.user.name
+    });
+  }
   const { Farm, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice } = models;
 
   async function guard(doc, user, res) {
@@ -136,6 +151,7 @@ export function mountModules(app, ctx) {
       });
     }
     await logActivity(req, req.farm._id, 'create', 'inventory', 'صنف مخزون: ' + item.name);
+    await notifyOwner(req, 'صنف مخزون', item.name, item._id);
     res.status(201).json({ item });
   }));
 
@@ -196,6 +212,7 @@ export function mountModules(app, ctx) {
     item.updatedBy = req.user._id;
     await item.save();
     await logActivity(req, req.farm._id, 'create', 'movement', (type === 'in' ? 'إضافة للمخزن: ' : 'صرف من المخزن: ') + item.name + ' ' + quantity + ' ' + item.unit);
+    await notifyOwner(req, type === 'in' ? 'إضافة للمخزن' : 'صرف من المخزن', item.name + ' ' + quantity + ' ' + item.unit, movement._id);
     res.status(201).json({ movement, item });
   }));
 
@@ -260,6 +277,7 @@ export function mountModules(app, ctx) {
       });
     }
     await logActivity(req, req.farm._id, 'create', 'purchase', 'فاتورة شراء من ' + supplierName + ' بمبلغ ' + total);
+    await notifyOwner(req, 'فاتورة شراء', supplierName + ' بمبلغ ' + total, null);
     res.status(201).json({ purchase });
   }));
 
@@ -420,6 +438,7 @@ export function mountModules(app, ctx) {
       notes: clean(req.body.notes, 400), createdBy: req.user._id
     });
     await logActivity(req, req.farm._id, 'create', 'invoice', 'فاتورة بيع لـ ' + customerName + ' بمبلغ ' + total);
+    await notifyOwner(req, 'فاتورة بيع', customerName + ' بمبلغ ' + total, null);
     res.status(201).json({ invoice });
   }));
 

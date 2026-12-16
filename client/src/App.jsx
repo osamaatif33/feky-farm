@@ -12,6 +12,7 @@ import ReportView from './pages/ReportView.jsx';
 import Engineer from './pages/Engineer.jsx';
 import Team from './pages/Team.jsx';
 import Profile from './pages/Profile.jsx';
+import Chat from './pages/Chat.jsx';
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
@@ -35,6 +36,8 @@ export default function App() {
         <Route path="/reports/farm/:id" element={<ReportView kind="farm" />} />
         <Route path="/reports/farm/:id/:section" element={<ReportView kind="section" />} />
         <Route path="/reports/engineer/:id" element={<ReportView kind="engineer" />} />
+        <Route path="/chat" element={<Chat />} />
+        <Route path="/chat/:peerId" element={<Chat />} />
         <Route path="/engineer" element={<Engineer />} />
         <Route path="/team" element={<Team />} />
         <Route path="/profile" element={<Profile />} />
