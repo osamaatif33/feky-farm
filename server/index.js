@@ -397,7 +397,7 @@ app.get('/api/farms/:id', authRequired, farmAccess, wrap(async (req, res) => {
     Revenue.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
     Visit.countDocuments({ farm: id }),
     Pesticide.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$cost' } } }]),
-    WarehouseItem.aggregate([{ $match: { farm: id } }, { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }])
+    InventoryItem.aggregate([{ $match: { farm: id } }, { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }])
   ]);
   res.json({
     farm,
@@ -556,7 +556,7 @@ app.get('/api/engineer/me', authRequired, wrap(async (req, res) => {
 async function farmReport(farm, from, to) {
   const [pesticides, warehouse, expenses, revenues, visits, activity] = await Promise.all([
     Pesticide.find({ farm: farm._id, ...dateRange('applicationDate', from, to) }).sort({ applicationDate: -1 }).lean(),
-    WarehouseItem.find({ farm: farm._id }).sort({ name: 1 }).lean(),
+    InventoryItem.find({ farm: farm._id }).sort({ name: 1 }).lean(),
     Expense.find({ farm: farm._id, ...dateRange('date', from, to) }).sort({ date: -1 }).lean(),
     Revenue.find({ farm: farm._id, ...dateRange('date', from, to) }).sort({ date: -1 }).lean(),
     Visit.find({ farm: farm._id, ...dateRange('date', from, to) }).sort({ date: -1 }).populate('engineer', 'name').lean(),
@@ -600,7 +600,7 @@ app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => 
     Revenue.aggregate([{ $match: { farm: { $in: ids }, ...dateRange('date', from, to) } }, { $group: { _id: '$farm', total: { $sum: '$amount' }, count: { $sum: 1 } } }]),
     Pesticide.aggregate([{ $match: { farm: { $in: ids }, ...dateRange('applicationDate', from, to) } }, { $group: { _id: '$farm', total: { $sum: '$cost' }, count: { $sum: 1 } } }]),
     Visit.aggregate([{ $match: { farm: { $in: ids }, ...dateRange('date', from, to) } }, { $group: { _id: '$farm', count: { $sum: 1 } } }]),
-    WarehouseItem.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: '$farm', value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }]),
+    InventoryItem.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: '$farm', value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }]),
     Activity.find({ farm: { $in: ids } }).sort({ at: -1 }).limit(120).lean(),
     Activity.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: { name: '$actorName', role: '$actorRole' }, count: { $sum: 1 }, last: { $max: '$at' } } }, { $sort: { count: -1 } }])
   ]);
@@ -693,7 +693,7 @@ app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
   const [exp, rev, lowStock, visits30, activity] = await Promise.all([
     Expense.aggregate([{ $match: { farm: { $in: ids }, date: { $gte: yearStart } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
     Revenue.aggregate([{ $match: { farm: { $in: ids }, date: { $gte: yearStart } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
-    WarehouseItem.aggregate([{ $match: { farm: { $in: ids } } }, { $match: { $expr: { $lte: ['$quantity', '$minQuantity'] } } }, { $count: 'n' }]),
+    InventoryItem.aggregate([{ $match: { farm: { $in: ids } } }, { $match: { $expr: { $lte: ['$quantity', '$minQuantity'] } } }, { $count: 'n' }]),
     Visit.countDocuments({ farm: { $in: ids }, date: { $gte: new Date(now.getTime() - 30 * 86400000) } }),
     Activity.find({ farm: { $in: ids } }).sort({ at: -1 }).limit(8).lean()
   ]);
