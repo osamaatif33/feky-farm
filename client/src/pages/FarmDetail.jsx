@@ -145,9 +145,12 @@ export default function FarmDetail() {
         </div>
         <div className="grid stats" style={{ marginTop: 12 }}>
           <Stat label="إيرادات" value={money(totals.revenue)} tone="good" small />
-          <Stat label="مصروفات" value={money(totals.expenses)} tone="bad" small />
-          <Stat label="صافي" value={money(totals.revenue - totals.expenses)} tone={totals.revenue - totals.expenses >= 0 ? 'good' : 'bad'} small />
+          <Stat label="إجمالي التكاليف" value={money(totals.totalCosts)} tone="bad" small />
+          <Stat label="صافي" value={money(totals.net)} tone={totals.net >= 0 ? 'good' : 'bad'} small />
+          <Stat label="مصروفات" value={money(totals.expenses)} small />
           <Stat label="تكلفة المبيدات" value={money(totals.pesticideCost)} small />
+          <Stat label="المشتريات" value={money(totals.purchasesTotal)} small />
+          <Stat label="رواتب مستحقة" value={money(totals.payrollDue)} small />
           <Stat label="قيمة المخزون" value={money(totals.warehouseValue)} small />
           <Stat label="الزيارات" value={num(totals.visits)} small />
         </div>
