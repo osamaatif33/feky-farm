@@ -124,6 +124,7 @@ function OwnerReport({ data, range }) {
       <div className="totals">
         <div className="stat"><div className="k">{tr('الداخل (إيرادات)')}</div><div className="v good">{money(t.revenue)}</div></div>
         <div className="stat"><div className="k">{tr('الخارج (مصروفات)')}</div><div className="v bad">{money(t.expenses)}</div></div>
+        <div className="stat"><div className="k">{tr('إجمالي التكاليف')}</div><div className="v bad">{money(t.totalCosts)}</div></div>
         <div className="stat"><div className="k">{tr('الصافي')}</div><div className="v">{money(t.net)}</div></div>
         <div className="stat"><div className="k">{tr('المساحة')}</div><div className="v">{num1(t.area)} فدان</div></div>
         <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
@@ -137,7 +138,7 @@ function OwnerReport({ data, range }) {
         <div className="tablewrap">
           <table>
             <thead>
-              <tr><th>{tr('المزرعة')}</th><th>{tr('المساحة')}</th><th>{tr('المهندس')}</th><th>{tr('الداخل')}</th><th>{tr('الخارج')}</th><th>{tr('الصافي')}</th><th>{tr('المبيدات')}</th><th>{tr('الزيارات')}</th><th>{tr('قيمة المخزون')}</th></tr>
+              <tr><th>{tr('المزرعة')}</th><th>{tr('المساحة')}</th><th>{tr('المهندس')}</th><th>{tr('الداخل')}</th><th>{tr('الخارج')}</th><th>{tr('إجمالي التكاليف')}</th><th>{tr('الصافي')}</th><th>{tr('المبيدات')}</th><th>{tr('الزيارات')}</th><th>{tr('قيمة المخزون')}</th></tr>
             </thead>
             <tbody>
               {data.farms.map((f) => (
@@ -147,6 +148,7 @@ function OwnerReport({ data, range }) {
                   <td>{f.engineers.join('، ') || '—'}</td>
                   <td>{money(f.revenue)}</td>
                   <td>{money(f.expenses)}</td>
+                  <td>{money(f.totalCosts)}</td>
                   <td>{money(f.net)}</td>
                   <td>{money(f.pesticideCost)}</td>
                   <td>{num(f.visits)}</td>
@@ -157,7 +159,7 @@ function OwnerReport({ data, range }) {
             <tfoot>
               <tr>
                 <td>{tr('الإجمالي')}</td><td>{num1(t.area)} فدان</td><td></td>
-                <td>{money(t.revenue)}</td><td>{money(t.expenses)}</td><td>{money(t.net)}</td>
+                <td>{money(t.revenue)}</td><td>{money(t.expenses)}</td><td>{money(t.totalCosts)}</td><td>{money(t.net)}</td>
                 <td>{money(t.pesticideCost)}</td><td>{num(t.visits)}</td><td>{money(t.warehouseValue)}</td>
               </tr>
             </tfoot>
