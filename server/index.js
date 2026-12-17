@@ -660,6 +660,28 @@ async function farmReport(farm, from, to) {
   };
 }
 
+app.get('/api/farms/:farmId/duplicate-check', authRequired, farmAccess, wrap(async (req, res) => {
+  const amount = Number(req.query.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return res.json({ matches: [] });
+  const base = new Date(req.query.date || Date.now());
+  const day = Number.isNaN(base.getTime()) ? new Date() : base;
+  const from = new Date(day.getTime() - 7 * 86400000);
+  const to = new Date(day.getTime() + 7 * 86400000);
+  const lo = amount * 0.99;
+  const hi = amount * 1.01;
+  const [purchases, pesticides, expenses] = await Promise.all([
+    Purchase.find({ farm: req.farm._id, date: { $gte: from, $lte: to }, total: { $gte: lo, $lte: hi } }).select('supplierName total date').limit(5).lean(),
+    Pesticide.find({ farm: req.farm._id, applicationDate: { $gte: from, $lte: to }, cost: { $gte: lo, $lte: hi } }).select('productName cost applicationDate').limit(5).lean(),
+    Expense.find({ farm: req.farm._id, date: { $gte: from, $lte: to }, amount: { $gte: lo, $lte: hi } }).select('description amount date').limit(5).lean()
+  ]);
+  const matches = [
+    ...purchases.map((p) => ({ kind: 'purchase', label: 'فاتورة شراء من ' + (p.supplierName || 'مورد'), amount: p.total, date: p.date })),
+    ...pesticides.map((p) => ({ kind: 'pesticide', label: 'رشة مبيد: ' + (p.productName || ''), amount: p.cost, date: p.applicationDate })),
+    ...expenses.map((e) => ({ kind: 'expense', label: 'مصروف: ' + (e.description || ''), amount: e.amount, date: e.date }))
+  ];
+  res.json({ matches });
+}));
+
 app.get('/api/reports/farm/:id', authRequired, farmAccess, wrap(async (req, res) => {
   const data = await farmReport(req.farm, req.query.from, req.query.to);
   const modules = await farmModules(MODELS, req.farm._id, req.query.from, req.query.to);
