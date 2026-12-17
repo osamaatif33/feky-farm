@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { api } from '../api.js';
+import { api, setTokens } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Icon } from '../components/ui.jsx';
 import { AuthImage, compressImage } from '../components/photos.jsx';
@@ -37,7 +37,8 @@ export default function Profile() {
     e.preventDefault();
     setBusy(true); setMsg(''); setErr('');
     try {
-      await api('/auth/password', { method: 'POST', body: { currentPassword: cur, newPassword: next } });
+      const r = await api('/auth/password', { method: 'POST', body: { currentPassword: cur, newPassword: next } });
+      if (r && r.token) setTokens({ token: r.token, refreshToken: r.refreshToken });
       setMsg(t('تم تغيير كلمة المرور'));
       setCur(''); setNext('');
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
