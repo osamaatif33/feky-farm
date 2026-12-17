@@ -78,9 +78,25 @@ export default function FarmDetail() {
     setForm(kind);
   }
 
+  async function checkDuplicate() {
+    const amount = Number(values.amount || values.cost || 0);
+    if (!amount || amount <= 0) return true;
+    try {
+      const q = '/farms/' + id + '/duplicate-check?amount=' + amount + '&date=' + (values.date || values.applicationDate || '');
+      const { matches } = await api(q);
+      const other = (matches || []).filter((m) => !(form === 'expenses' && m.kind === 'expense') && !(form === 'pesticides' && m.kind === 'pesticide'));
+      if (!other.length) return true;
+      const line = other.map((m) => '• ' + m.label + ' — ' + money(m.amount) + ' — ' + fmtDate(m.date)).join('\n');
+      return confirm('فيه سجل تاني بنفس المبلغ تقريباً في آخر ٧ أيام:\n' + line + '\n\nلو ده نفس التكلفة، هتتحسب مرتين في الرصيد التشغيلي. متأكد إنك عايز تضيفها كمان؟');
+    } catch (e) {
+      return true;
+    }
+  }
+
   async function saveEntry() {
     setBusy(true); setSaveErr('');
     try {
+      if ((form === 'expenses' || form === 'pesticides') && !(await checkDuplicate())) { setBusy(false); return; }
       const res = await api('/farms/' + id + '/' + form, { method: 'POST', body: values });
       const createdId = res && res.item ? res.item._id : undefined;
       if (pendingPhotos.length) {
@@ -146,13 +162,17 @@ export default function FarmDetail() {
         <div className="grid stats" style={{ marginTop: 12 }}>
           <Stat label="إيرادات" value={money(totals.revenue)} tone="good" small />
           <Stat label="إجمالي التكاليف" value={money(totals.totalCosts)} tone="bad" small />
-          <Stat label="صافي" value={money(totals.net)} tone={totals.net >= 0 ? 'good' : 'bad'} small />
+          <Stat label="الرصيد التشغيلي" value={money(totals.net)} tone={totals.net >= 0 ? 'good' : 'bad'} small />
           <Stat label="مصروفات" value={money(totals.expenses)} small />
           <Stat label="تكلفة المبيدات" value={money(totals.pesticideCost)} small />
           <Stat label="المشتريات" value={money(totals.purchasesTotal)} small />
           <Stat label="رواتب مستحقة" value={money(totals.payrollDue)} small />
           <Stat label="قيمة المخزون" value={money(totals.warehouseValue)} small />
           <Stat label="الزيارات" value={num(totals.visits)} small />
+        </div>
+        <div className="sub" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.7 }}>
+          الرصيد التشغيلي = الإيرادات − (المصروفات + تكلفة المبيدات + المشتريات + الرواتب المستحقة). مش ربح محاسبي ومش تدفق نقدي:
+          بيعتبر فاتورة الشراء مصروف كامل حتى لو لسه ما اتدفعتش، وبيخصم السلفة من مستحقات العمال.
         </div>
       </div>
 
