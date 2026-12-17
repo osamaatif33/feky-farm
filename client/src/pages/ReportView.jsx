@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Icon, PdfButton, Spinner } from '../components/ui.jsx';
 import { AuthImage } from '../components/photos.jsx';
-import { EXPENSE_CATEGORIES, WAREHOUSE_CATEGORIES, fmtDate, money, num, num1, isoDay } from '../lib.js';
+import { EXPENSE_CATEGORIES, INVENTORY_CATEGORIES, WAREHOUSE_CATEGORIES, fmtDate, money, num, num1, isoDay } from '../lib.js';
 import { useI18n } from '../i18n.jsx';
 import { tr } from '../lib.js';
 
@@ -127,7 +127,7 @@ function OwnerReport({ data, range }) {
         <div className="stat"><div className="k">{tr('الصافي')}</div><div className="v">{money(t.net)}</div></div>
         <div className="stat"><div className="k">{tr('المساحة')}</div><div className="v">{num1(t.area)} فدان</div></div>
         <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
-        <div className="stat"><div className="k">{tr('قيمة المخزن')}</div><div className="v">{money(t.warehouseValue)}</div></div>
+        <div className="stat"><div className="k">{tr('قيمة المخزون')}</div><div className="v">{money(t.warehouseValue)}</div></div>
         <div className="stat"><div className="k">{tr('عدد الزيارات')}</div><div className="v">{num(t.visits)}</div></div>
         <div className="stat"><div className="k">{tr('عدد المزارع')}</div><div className="v">{num(data.farms.length)}</div></div>
       </div>
@@ -137,7 +137,7 @@ function OwnerReport({ data, range }) {
         <div className="tablewrap">
           <table>
             <thead>
-              <tr><th>{tr('المزرعة')}</th><th>{tr('المساحة')}</th><th>{tr('المهندس')}</th><th>{tr('الداخل')}</th><th>{tr('الخارج')}</th><th>{tr('الصافي')}</th><th>{tr('المبيدات')}</th><th>{tr('الزيارات')}</th><th>{tr('قيمة المخزن')}</th></tr>
+              <tr><th>{tr('المزرعة')}</th><th>{tr('المساحة')}</th><th>{tr('المهندس')}</th><th>{tr('الداخل')}</th><th>{tr('الخارج')}</th><th>{tr('الصافي')}</th><th>{tr('المبيدات')}</th><th>{tr('الزيارات')}</th><th>{tr('قيمة المخزون')}</th></tr>
             </thead>
             <tbody>
               {data.farms.map((f) => (
@@ -235,7 +235,7 @@ function FarmReport({ report, modules, range }) {
         <div className="stat"><div className="k">{tr('الخارج')}</div><div className="v bad">{money(t.expenses)}</div></div>
         <div className="stat"><div className="k">{tr('الصافي')}</div><div className="v">{money(t.net)}</div></div>
         <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
-        <div className="stat"><div className="k">{tr('قيمة المخزن')}</div><div className="v">{money(t.warehouseValue)}</div></div>
+        <div className="stat"><div className="k">{tr('قيمة المخزون')}</div><div className="v">{money(t.warehouseValue)}</div></div>
         <div className="stat"><div className="k">{tr('الزيارات')}</div><div className="v">{num(t.visits)}</div></div>
         <div className="stat"><div className="k">{tr('ساعات الزيارات')}</div><div className="v">{num1(t.visitHours)}</div></div>
         <div className="stat"><div className="k">{tr('المهندسون')}</div><div className="v" style={{ fontSize: 12 }}>{f.engineers.join('، ') || '—'}</div></div>
@@ -259,10 +259,11 @@ function FarmReport({ report, modules, range }) {
           (num1(p.doseAmount) + ' ' + p.doseUnit).trim(), num1(p.areaFeddan) + ' فدان',
           num(p.safetyPeriodDays) + ' يوم', fmtDate(p.harvestDate), money(p.cost)]} />
 
-      <SectionTable title="المخزن" rows={report.warehouse} empty="المخزن فاضي"
+      <SectionTable title="المخزون" rows={report.warehouse} empty="لا أصناف في المخزن"
         head={['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'المورد']}
-        render={(w) => [w.name, WAREHOUSE_CATEGORIES[w.category] || w.category, num1(w.quantity) + ' ' + w.unit,
-          money(w.unitPrice), money(Number(w.quantity) * Number(w.unitPrice)), w.supplier || '—']} />
+        render={(w) => [w.name, INVENTORY_CATEGORIES[w.category] || WAREHOUSE_CATEGORIES[w.category] || w.category, num1(w.quantity) + ' ' + w.unit,
+          money(w.unitPrice), money(Number(w.quantity) * Number(w.unitPrice)), w.supplier || '—']}
+        total={'قيمة المخزون: ' + money(t.warehouseValue)} />
 
       <SectionTable title="المصاريف" rows={report.expenses} empty="لا مصاريف في الفترة"
         head={['التاريخ', 'البند', 'الوصف', 'مدفوع لـ', 'المبلغ']}
@@ -329,7 +330,7 @@ function SectionReport({ report, modules, section, range }) {
   const mt = (modules && modules.totals) || {};
   const map = {
     pesticides: { title: 'المبيدات', rows: report.pesticides, head: ['التاريخ', 'المبيد', 'المادة الفعالة', 'الآفة', 'الجرعة', 'المساحة', 'فترة الأمان', 'التكلفة'], render: (p) => [fmtDate(p.applicationDate), p.productName, p.activeIngredient, p.targetPest, (num1(p.doseAmount) + ' ' + p.doseUnit).trim(), num1(p.areaFeddan) + ' فدان', num(p.safetyPeriodDays) + ' يوم', money(p.cost)], total: 'إجمالي تكلفة المبيدات: ' + money(t.pesticideCost) },
-    warehouse: { title: 'المخزن', rows: report.warehouse, head: ['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'المورد'], render: (w) => [w.name, WAREHOUSE_CATEGORIES[w.category] || w.category, num1(w.quantity) + ' ' + w.unit, money(w.unitPrice), money(Number(w.quantity) * Number(w.unitPrice)), w.supplier || '—'], total: 'قيمة المخزن: ' + money(t.warehouseValue) },
+    warehouse: { title: 'المخزون', rows: report.warehouse, head: ['الصنف', 'التصنيف', 'الكمية', 'سعر الوحدة', 'القيمة', 'المورد'], render: (w) => [w.name, INVENTORY_CATEGORIES[w.category] || WAREHOUSE_CATEGORIES[w.category] || w.category, num1(w.quantity) + ' ' + w.unit, money(w.unitPrice), money(Number(w.quantity) * Number(w.unitPrice)), w.supplier || '—'], total: 'قيمة المخزون: ' + money(t.warehouseValue) },
     expenses: { title: 'المصاريف', rows: report.expenses, head: ['التاريخ', 'البند', 'الوصف', 'مدفوع لـ', 'المبلغ'], render: (e) => [fmtDate(e.date), EXPENSE_CATEGORIES[e.category] || e.category, e.description, e.paidTo || '—', money(e.amount)], total: 'إجمالي المصاريف: ' + money(t.expenses) },
     revenues: { title: 'الإيرادات', rows: report.revenues, head: ['التاريخ', 'المحصول', 'الكمية', 'المشتري', 'المبلغ'], render: (r) => [fmtDate(r.date), r.crop, num1(r.quantity) + ' ' + r.unit, r.buyer || '—', money(r.amount)], total: 'إجمالي الإيرادات: ' + money(t.revenue) },
     visits: { title: 'الزيارات', rows: report.visits, head: ['التاريخ', 'المهندس', 'الغرض', 'ما تم', 'المدة'], render: (v) => [fmtDate(v.date), v.engineer?.name || '—', v.purpose || '—', v.actions || v.observations || '—', num1(v.durationHours) + ' ساعة'], total: 'عدد الزيارات: ' + num(t.visits) },
