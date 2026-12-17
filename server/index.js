@@ -334,6 +334,21 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const user = await User.findOne({ email });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     await audit(req, 'login_failed', email, user || null);
+    if (user) {
+      const since = new Date(Date.now() - 15 * 60 * 1000);
+      const fails = await Audit.countDocuments({ action: 'login_failed', detail: email, at: { $gte: since } });
+      if (fails === 5) {
+        await notify({
+          userId: user._id,
+          type: 'security',
+          title: 'محاولات دخول فاشلة على حسابك',
+          body: '٥ محاولات دخول فاشلة على ' + email + ' في آخر ١٥ دقيقة',
+          link: '/profile',
+          refId: '',
+          actorName: 'النظام'
+        }).catch(() => null);
+      }
+    }
     return res.status(401).json({ error: 'البريد أو كلمة المرور غير صحيحة' });
   }
   if (user.active === false) return res.status(403).json({ error: 'الحساب موقوف' });
