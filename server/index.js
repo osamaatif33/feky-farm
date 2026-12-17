@@ -808,6 +808,8 @@ app.use((err, req, res, next) => {
   if (err && err.name === 'ValidationError') return res.status(400).json({ error: 'بيانات غير صحيحة' });
   if (err && err.name === 'CastError') return res.status(400).json({ error: 'قيمة غير صحيحة' });
   if (err && err.code === 11000) return res.status(409).json({ error: 'هذا السجل موجود بالفعل' });
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) return res.status(413).json({ error: 'حجم الطلب أكبر من المسموح' });
+  if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'صيغة الطلب غير صحيحة' });
   res.status(500).json({ error: 'خطأ في السيرفر' });
 });
 
