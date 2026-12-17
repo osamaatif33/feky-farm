@@ -32,6 +32,8 @@ export const EXPENSE_CATEGORIES = {
 export const WAREHOUSE_CATEGORIES = {
   tool: 'أدوات ومعدات', material: 'مواد', fertilizer: 'أسمدة', seed: 'تقاوي', pesticide: 'مبيدات', other: 'أخرى'
 };
+export const INVENTORY_CATEGORIES = { seed: 'تقاوي', fertilizer: 'أسمدة', pesticide: 'مبيدات', feed: 'علف', part: 'قطع غيار', other: 'أخرى' };
+
 export const CROP_STATUS = { growing: 'نمو', flowering: 'إزهار', harvest: 'حصاد', done: 'منتهي' };
 
 export const SECTIONS = [
