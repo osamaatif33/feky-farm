@@ -11,7 +11,7 @@ import { connectDb } from './db.js';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { User, Farm, Pesticide, WarehouseItem, Expense, Revenue, Visit, Activity, Audit, InventoryItem, StockMovement, Purchase, Worker, Attendance, PayrollAdj, Invoice, Photo, Message, Notification } from './models.js';
-import { mountModules, farmModules } from './modules.js';
+import { mountModules, farmModules, payrollFor, monthKey } from './modules.js';
 import { mountPhotos } from './photos.js';
 import { mountChat, attachSocket, createNotifier } from './chat.js';
 
@@ -452,21 +452,33 @@ app.post('/api/farms', authRequired, ownerOnly, wrap(async (req, res) => {
 app.get('/api/farms/:id', authRequired, farmAccess, wrap(async (req, res) => {
   const farm = await Farm.findById(req.farm._id).populate('engineers', 'name email title specialty phone').populate('owner', 'name email phone').lean();
   const id = farm._id;
-  const [exp, rev, visits, pest, stock] = await Promise.all([
+  const [exp, rev, visits, pest, stock, purch, payroll] = await Promise.all([
     Expense.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
     Revenue.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
     Visit.countDocuments({ farm: id }),
     Pesticide.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$cost' } } }]),
-    InventoryItem.aggregate([{ $match: { farm: id } }, { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }])
+    InventoryItem.aggregate([{ $match: { farm: id } }, { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', '$unitPrice'] } }, count: { $sum: 1 } } }]),
+    Purchase.aggregate([{ $match: { farm: id } }, { $group: { _id: null, total: { $sum: '$total' } } }]),
+    payrollFor(MODELS, id, monthKey())
   ]);
+  const expensesTotal = (exp[0] || {}).total || 0;
+  const revenueTotal = (rev[0] || {}).total || 0;
+  const pesticideTotal = (pest[0] || {}).total || 0;
+  const purchasesTotal = (purch[0] || {}).total || 0;
+  const payrollTotal = payroll.reduce((a, p) => a + (Number(p.net) || 0), 0);
+  const totalCosts = expensesTotal + pesticideTotal + purchasesTotal + payrollTotal;
   res.json({
     farm,
     canEdit: req.isFarmOwner,
     totals: {
-      expenses: (exp[0] || {}).total || 0,
-      revenue: (rev[0] || {}).total || 0,
+      expenses: expensesTotal,
+      revenue: revenueTotal,
       visits: visits || 0,
-      pesticideCost: (pest[0] || {}).total || 0,
+      pesticideCost: pesticideTotal,
+      purchasesTotal,
+      payrollDue: payrollTotal,
+      totalCosts,
+      net: revenueTotal - totalCosts,
       warehouseValue: (stock[0] || {}).value || 0,
       warehouseCount: (stock[0] || {}).count || 0
     }
@@ -636,6 +648,9 @@ async function farmReport(farm, from, to) {
       expenses: sum(expenses, 'amount'),
       net: sum(revenues, 'amount') - sum(expenses, 'amount'),
       pesticideCost: sum(pesticides, 'cost'),
+      purchasesTotal: 0,
+      payrollDue: 0,
+      totalCosts: 0,
       warehouseValue: warehouse.reduce((a, x) => a + (Number(x.quantity) || 0) * (Number(x.unitPrice) || 0), 0),
       visits: visits.length,
       visitHours: visits.reduce((a, v) => a + (Number(v.durationHours) || 0), 0)
@@ -648,6 +663,13 @@ async function farmReport(farm, from, to) {
 app.get('/api/reports/farm/:id', authRequired, farmAccess, wrap(async (req, res) => {
   const data = await farmReport(req.farm, req.query.from, req.query.to);
   const modules = await farmModules(MODELS, req.farm._id, req.query.from, req.query.to);
+  const purchasesTotal = modules.totals.purchasesTotal || 0;
+  const payrollDue = modules.totals.payrollDue || 0;
+  const totalCosts = data.totals.expenses + data.totals.pesticideCost + purchasesTotal + payrollDue;
+  data.totals.purchasesTotal = purchasesTotal;
+  data.totals.payrollDue = payrollDue;
+  data.totals.totalCosts = totalCosts;
+  data.totals.net = data.totals.revenue - totalCosts;
   res.json({ report: data, modules, range: { from: req.query.from || null, to: req.query.to || null } });
 }));
 
@@ -666,26 +688,33 @@ app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => 
   ]);
   const byId = (arr) => Object.fromEntries(arr.map((r) => [String(r._id), r]));
   const exp = byId(expAgg), rev = byId(revAgg), pest = byId(pestAgg), vis = byId(visAgg), wh = byId(whAgg);
+  const moduleRows = [];
+  const moduleById = {};
+  for (const f of farms) {
+    const m = await farmModules(MODELS, f._id, from, to);
+    moduleRows.push({ id: String(f._id), name: f.name, ...m.totals });
+    moduleById[String(f._id)] = m.totals;
+  }
   const rows = farms.map((f) => {
     const k = String(f._id);
     const revenue = (rev[k] || {}).total || 0;
     const expenses = (exp[k] || {}).total || 0;
+    const pesticideCost = (pest[k] || {}).total || 0;
+    const mod = moduleById[k] || {};
+    const purchasesTotal = mod.purchasesTotal || 0;
+    const payrollDue = mod.payrollDue || 0;
+    const totalCosts = expenses + pesticideCost + purchasesTotal + payrollDue;
     return {
       id: k, name: f.name, governorate: f.governorate, areaFeddan: f.areaFeddan,
       engineers: (f.engineers || []).map((e) => e.name),
-      revenue, expenses, net: revenue - expenses,
-      pesticideCost: (pest[k] || {}).total || 0,
+      revenue, expenses, pesticideCost, purchasesTotal, payrollDue, totalCosts,
+      net: revenue - totalCosts,
       pesticideCount: (pest[k] || {}).count || 0,
       visits: (vis[k] || {}).count || 0,
       warehouseValue: (wh[k] || {}).value || 0,
       warehouseCount: (wh[k] || {}).count || 0
     };
   });
-  const moduleRows = [];
-  for (const f of farms) {
-    const m = await farmModules(MODELS, f._id, from, to);
-    moduleRows.push({ id: String(f._id), name: f.name, ...m.totals });
-  }
   const modulesTotal = moduleRows.reduce((a, r) => ({
     inventoryValue: a.inventoryValue + r.inventoryValue,
     lowStockCount: a.lowStockCount + r.lowStockCount,
@@ -698,8 +727,10 @@ app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => 
   const total = rows.reduce((a, r) => ({
     revenue: a.revenue + r.revenue, expenses: a.expenses + r.expenses, net: a.net + r.net,
     pesticideCost: a.pesticideCost + r.pesticideCost, visits: a.visits + r.visits,
+    purchasesTotal: a.purchasesTotal + r.purchasesTotal, payrollDue: a.payrollDue + r.payrollDue,
+    totalCosts: a.totalCosts + r.totalCosts,
     area: a.area + (Number(r.areaFeddan) || 0), warehouseValue: a.warehouseValue + r.warehouseValue
-  }), { revenue: 0, expenses: 0, net: 0, pesticideCost: 0, visits: 0, area: 0, warehouseValue: 0 });
+  }), { revenue: 0, expenses: 0, net: 0, pesticideCost: 0, visits: 0, area: 0, warehouseValue: 0, purchasesTotal: 0, payrollDue: 0, totalCosts: 0 });
   res.json({
     owner: publicUser(req.user),
     range: { from: from || null, to: to || null },
@@ -750,9 +781,10 @@ app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
   const filter = req.user.role === 'owner' ? { owner: req.user._id } : { engineers: req.user._id };
   const farms = await Farm.find(filter).populate('engineers', 'name').sort({ createdAt: 1 }).lean();
   const ids = farms.map((f) => f._id);
-  const [exp, rev, lowStock, visits30, activity] = await Promise.all([
+  const [exp, rev, pestAll, lowStock, visits30, activity] = await Promise.all([
     Expense.aggregate([{ $match: { farm: { $in: ids }, date: { $gte: yearStart } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
     Revenue.aggregate([{ $match: { farm: { $in: ids }, date: { $gte: yearStart } } }, { $group: { _id: '$farm', total: { $sum: '$amount' } } }]),
+    Pesticide.aggregate([{ $match: { farm: { $in: ids } } }, { $group: { _id: null, total: { $sum: '$cost' } } }]),
     InventoryItem.aggregate([{ $match: { farm: { $in: ids } } }, { $match: { $expr: { $lte: ['$quantity', '$minQuantity'] } } }, { $count: 'n' }]),
     Visit.countDocuments({ farm: { $in: ids }, date: { $gte: new Date(now.getTime() - 30 * 86400000) } }),
     Activity.find({ farm: { $in: ids } }).sort({ at: -1 }).limit(8).lean()
@@ -772,6 +804,8 @@ app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
   const revMap = Object.fromEntries(rev.map((r) => [String(r._id), r.total]));
   const totalRevenue = Object.values(revMap).reduce((a, b) => a + b, 0);
   const totalExpenses = Object.values(expMap).reduce((a, b) => a + b, 0);
+  const pesticideCost = (pestAll[0] || {}).total || 0;
+  const totalCosts = totalExpenses + pesticideCost + moduleTotals.purchasesTotal + moduleTotals.payrollDue;
   res.json({
     role: req.user.role,
     farms: farms.map((f) => ({
@@ -784,7 +818,9 @@ app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
       area: farms.reduce((a, f) => a + (Number(f.areaFeddan) || 0), 0),
       revenue: totalRevenue,
       expenses: totalExpenses,
-      net: totalRevenue - totalExpenses,
+      pesticideCost,
+      totalCosts,
+      net: totalRevenue - totalCosts,
       lowStock: (lowStock[0] || {}).n || 0,
       visits30,
       inventoryValue: moduleTotals.inventoryValue,
