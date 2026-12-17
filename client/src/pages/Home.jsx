@@ -38,7 +38,10 @@ export default function Home() {
         <Stat label={tr('الإيرادات (هذا العام)')} value={money(t.revenue)} tone="good" small />
         <Stat label={tr('المصروفات (هذا العام)')} value={money(t.expenses)} tone="bad" small />
         <Stat label={tr('إجمالي التكاليف')} value={money(t.totalCosts)} tone="bad" small />
-        <Stat label={tr('الصافي')} value={money(t.net)} tone={t.net >= 0 ? 'good' : 'bad'} small />
+        <Stat label={tr('الرصيد التشغيلي')} value={money(t.net)} tone={t.net >= 0 ? 'good' : 'bad'} small />
+        <div className="sub" style={{ gridColumn: '1 / -1', fontSize: 12, lineHeight: 1.7 }}>
+          الرصيد التشغيلي = الإيرادات − (المصروفات + تكلفة المبيدات + المشتريات + الرواتب المستحقة). مش ربح محاسبي ومش تدفق نقدي.
+        </div>
       </div>
 
       <div className="grid stats">
