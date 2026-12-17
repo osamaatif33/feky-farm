@@ -10,6 +10,12 @@ export function parseDataUrl(dataUrl) {
   const mime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1];
   const buf = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
   if (!buf.length) return { error: 'الصورة فاضية' };
+  const magic = buf.subarray(0, 12);
+  const isJpeg = magic[0] === 0xff && magic[1] === 0xd8 && magic[2] === 0xff;
+  const isPng = magic[0] === 0x89 && magic[1] === 0x50 && magic[2] === 0x4e && magic[3] === 0x47;
+  const isWebp = magic.subarray(0, 4).toString('ascii') === 'RIFF' && magic.subarray(8, 12).toString('ascii') === 'WEBP';
+  const ok = (mime === 'image/jpeg' && isJpeg) || (mime === 'image/png' && isPng) || (mime === 'image/webp' && isWebp);
+  if (!ok) return { error: 'محتوى الملف مش مطابق لنوع الصورة' };
   if (buf.length > MAX_BYTES) return { error: 'حجم الصورة أكبر من الحد (١.٦ ميجا بعد التصغير)' };
   return { mime, buf, size: buf.length };
 }
