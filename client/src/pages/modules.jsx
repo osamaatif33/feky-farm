@@ -198,6 +198,18 @@ export function PurchasesTab({ farmId, canEdit, onChanged }) {
   const save = async () => {
     setBusy(true); setFormErr('');
     try {
+      const sum = (form.items || []).reduce((a, l) => a + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0), 0);
+      if (sum > 0) {
+        const { matches } = await api('/farms/' + farmId + '/duplicate-check?amount=' + sum + '&date=' + (form.date || ''));
+        const other = (matches || []).filter((m) => m.kind !== 'purchase');
+        if (other.length) {
+          const line = other.map((m) => '• ' + m.label + ' — ' + money(m.amount) + ' — ' + fmtDate(m.date)).join('\n');
+          if (!confirm('فيه سجل تاني بنفس المبلغ تقريباً في آخر ٧ أيام:\n' + line + '\n\nلو ده نفس التكلفة، هتتحسب مرتين في الرصيد التشغيلي. متأكد إنك عايز تضيف الفاتورة كمان؟')) {
+            setBusy(false);
+            return;
+          }
+        }
+      }
       await api('/farms/' + farmId + '/purchases', { method: 'POST', body: form });
       setForm(null); reload(); inv.reload(); onChanged && onChanged();
     } catch (e) { setFormErr(e.message); } finally { setBusy(false); }
