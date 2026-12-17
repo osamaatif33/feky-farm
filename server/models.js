@@ -11,6 +11,7 @@ const userSchema = new Schema({
   specialty: { type: String, default: '' },
   bio: { type: String, default: '' },
   active: { type: Boolean, default: true },
+  tokenVersion: { type: Number, default: 0 },
   prefs: {
     theme: { type: String, enum: ['light', 'dark'], default: 'light' },
     lang: { type: String, enum: ['ar', 'en'], default: 'ar' }
