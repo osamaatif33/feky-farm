@@ -125,12 +125,16 @@ function OwnerReport({ data, range }) {
         <div className="stat"><div className="k">{tr('الداخل (إيرادات)')}</div><div className="v good">{money(t.revenue)}</div></div>
         <div className="stat"><div className="k">{tr('الخارج (مصروفات)')}</div><div className="v bad">{money(t.expenses)}</div></div>
         <div className="stat"><div className="k">{tr('إجمالي التكاليف')}</div><div className="v bad">{money(t.totalCosts)}</div></div>
-        <div className="stat"><div className="k">{tr('الصافي')}</div><div className="v">{money(t.net)}</div></div>
+        <div className="stat"><div className="k">{tr('الرصيد التشغيلي')}</div><div className="v">{money(t.net)}</div></div>
         <div className="stat"><div className="k">{tr('المساحة')}</div><div className="v">{num1(t.area)} فدان</div></div>
         <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
         <div className="stat"><div className="k">{tr('قيمة المخزون')}</div><div className="v">{money(t.warehouseValue)}</div></div>
         <div className="stat"><div className="k">{tr('عدد الزيارات')}</div><div className="v">{num(t.visits)}</div></div>
         <div className="stat"><div className="k">{tr('عدد المزارع')}</div><div className="v">{num(data.farms.length)}</div></div>
+      </div>
+      <div className="sub" style={{ fontSize: 11, lineHeight: 1.7, margin: '4px 0 10px' }}>
+        الرصيد التشغيلي = الداخل − إجمالي التكاليف (المصروفات + المبيدات + المشتريات + الرواتب المستحقة). مش ربح محاسبي ومش تدفق نقدي:
+        فاتورة الشراء بتتحسب كاملة حتى لو لسه ما اتدفعتش، والسلفة بتتخصم من مستحقات العمال.
       </div>
 
       <div className="rsec">
@@ -138,7 +142,7 @@ function OwnerReport({ data, range }) {
         <div className="tablewrap">
           <table>
             <thead>
-              <tr><th>{tr('المزرعة')}</th><th>{tr('المساحة')}</th><th>{tr('المهندس')}</th><th>{tr('الداخل')}</th><th>{tr('الخارج')}</th><th>{tr('إجمالي التكاليف')}</th><th>{tr('الصافي')}</th><th>{tr('المبيدات')}</th><th>{tr('الزيارات')}</th><th>{tr('قيمة المخزون')}</th></tr>
+              <tr><th>{tr('المزرعة')}</th><th>{tr('المساحة')}</th><th>{tr('المهندس')}</th><th>{tr('الداخل')}</th><th>{tr('الخارج')}</th><th>{tr('إجمالي التكاليف')}</th><th>{tr('الرصيد التشغيلي')}</th><th>{tr('المبيدات')}</th><th>{tr('الزيارات')}</th><th>{tr('قيمة المخزون')}</th></tr>
             </thead>
             <tbody>
               {data.farms.map((f) => (
@@ -235,12 +239,16 @@ function FarmReport({ report, modules, range }) {
       <div className="totals">
         <div className="stat"><div className="k">{tr('الداخل')}</div><div className="v good">{money(t.revenue)}</div></div>
         <div className="stat"><div className="k">{tr('الخارج')}</div><div className="v bad">{money(t.expenses)}</div></div>
-        <div className="stat"><div className="k">{tr('الصافي')}</div><div className="v">{money(t.net)}</div></div>
+        <div className="stat"><div className="k">{tr('الرصيد التشغيلي')}</div><div className="v">{money(t.net)}</div></div>
         <div className="stat"><div className="k">{tr('تكلفة المبيدات')}</div><div className="v">{money(t.pesticideCost)}</div></div>
         <div className="stat"><div className="k">{tr('قيمة المخزون')}</div><div className="v">{money(t.warehouseValue)}</div></div>
         <div className="stat"><div className="k">{tr('الزيارات')}</div><div className="v">{num(t.visits)}</div></div>
         <div className="stat"><div className="k">{tr('ساعات الزيارات')}</div><div className="v">{num1(t.visitHours)}</div></div>
         <div className="stat"><div className="k">{tr('المهندسون')}</div><div className="v" style={{ fontSize: 12 }}>{f.engineers.join('، ') || '—'}</div></div>
+      </div>
+      <div className="sub" style={{ fontSize: 11, lineHeight: 1.7, margin: '4px 0 10px' }}>
+        الرصيد التشغيلي = الداخل − إجمالي التكاليف (المصروفات + المبيدات + المشتريات + الرواتب المستحقة). مش ربح محاسبي ومش تدفق نقدي:
+        فاتورة الشراء بتتحسب كاملة حتى لو لسه ما اتدفعتش، والسلفة بتتخصم من مستحقات العمال.
       </div>
 
       <div className="rsec">
