@@ -37,6 +37,7 @@ export default function Home() {
         <Stat label={tr('مساحة المزارع')} value={num1(t.area) + ' ' + tr('فدان')} small />
         <Stat label={tr('الإيرادات (هذا العام)')} value={money(t.revenue)} tone="good" small />
         <Stat label={tr('المصروفات (هذا العام)')} value={money(t.expenses)} tone="bad" small />
+        <Stat label={tr('إجمالي التكاليف')} value={money(t.totalCosts)} tone="bad" small />
         <Stat label={tr('الصافي')} value={money(t.net)} tone={t.net >= 0 ? 'good' : 'bad'} small />
       </div>
 
