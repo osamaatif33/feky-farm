@@ -21,10 +21,33 @@ import { seed } from './seed.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
-const JWT_SECRET = process.env.JWT_SECRET || 'feky-dev-secret';
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'feky-dev-secret');
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  console.error('[fatal] JWT_SECRET must be set in the environment (min 32 chars)');
+  process.exit(1);
+}
+const ACCESS_TTL = '30m';
+const REFRESH_TTL = '30d';
 
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '8mb' }));
+app.use(express.json({ limit: '6mb' }));
+
+// منع Prototype pollution: نرفض أي مفتاح خطير في الـbody
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function hasDangerousKeys(value, depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 8) return false;
+  for (const k of Object.keys(value)) {
+    if (DANGEROUS_KEYS.has(k)) return true;
+    if (hasDangerousKeys(value[k], depth + 1)) return true;
+  }
+  return false;
+}
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === 'object' && hasDangerousKeys(req.body)) {
+    return res.status(400).json({ error: 'طلب غير صحيح' });
+  }
+  next();
+});
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -81,7 +104,9 @@ const publicUser = (u) => ({
   prefs: { theme: (u.prefs && u.prefs.theme) || 'light', lang: (u.prefs && u.prefs.lang) || 'ar' }
 });
 
-const signToken = (u) => jwt.sign({ sub: String(u._id) }, JWT_SECRET, { expiresIn: '30d' });
+const signAccess = (u) => jwt.sign({ sub: String(u._id), tv: u.tokenVersion || 0, typ: 'access' }, JWT_SECRET, { expiresIn: ACCESS_TTL });
+const signRefresh = (u) => jwt.sign({ sub: String(u._id), tv: u.tokenVersion || 0, typ: 'refresh' }, JWT_SECRET, { expiresIn: REFRESH_TTL });
+const issueTokens = (u) => ({ token: signAccess(u), refreshToken: signRefresh(u) });
 
 const authRequired = wrap(async (req, res, next) => {
   const header = req.headers.authorization || '';
@@ -89,8 +114,10 @@ const authRequired = wrap(async (req, res, next) => {
   if (!t) return res.status(401).json({ error: 'مطلوب تسجيل الدخول' });
   let payload;
   try { payload = jwt.verify(t, JWT_SECRET); } catch { return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' }); }
+  if (payload.typ !== 'access') return res.status(401).json({ error: 'نوع التوكن غير صحيح' });
   const user = await User.findById(payload.sub);
   if (!user || user.active === false) return res.status(401).json({ error: 'الحساب غير متاح' });
+  if ((user.tokenVersion || 0) !== (payload.tv || 0)) return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' });
   req.user = user;
   next();
 });
@@ -311,10 +338,27 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   }
   if (user.active === false) return res.status(403).json({ error: 'الحساب موقوف' });
   await audit(req, 'login_success', email, user);
-  res.json({ token: signToken(user), user: publicUser(user) });
+  res.json({ ...issueTokens(user), user: publicUser(user) });
 }));
 
 app.get('/api/auth/me', authRequired, (req, res) => res.json({ user: publicUser(req.user) }));
+
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'محاولات تجديد كثيرة، حاول بعد قليل' }
+});
+
+app.post('/api/auth/refresh', refreshLimiter, wrap(async (req, res) => {
+  const raw = String(req.body.refreshToken || '');
+  if (!raw) return res.status(401).json({ error: 'مطلوب توكن التجديد' });
+  let payload;
+  try { payload = jwt.verify(raw, JWT_SECRET); } catch { return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' }); }
+  if (payload.typ !== 'refresh') return res.status(401).json({ error: 'نوع التوكن غير صحيح' });
+  const user = await User.findById(payload.sub);
+  if (!user || user.active === false) return res.status(401).json({ error: 'الحساب غير متاح' });
+  if ((user.tokenVersion || 0) !== (payload.tv || 0)) return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' });
+  res.json({ ...issueTokens(user), user: publicUser(user) });
+}));
 
 app.get('/api/auth/prefs', authRequired, (req, res) => {
   res.json({ prefs: { theme: (req.user.prefs && req.user.prefs.theme) || 'light', lang: (req.user.prefs && req.user.prefs.lang) || 'ar' } });
@@ -339,9 +383,10 @@ app.post('/api/auth/password', authRequired, wrap(async (req, res) => {
   if (next.length < 6) return res.status(400).json({ error: 'كلمة المرور الجديدة ٦ أحرف على الأقل' });
   if (!(await bcrypt.compare(current, req.user.passwordHash))) return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
   req.user.passwordHash = await bcrypt.hash(next, 12);
+  req.user.tokenVersion = (req.user.tokenVersion || 0) + 1;
   await req.user.save();
   await audit(req, 'password_changed', '', req.user);
-  res.json({ ok: true });
+  res.json({ ok: true, ...issueTokens(req.user) });
 }));
 
 app.get('/api/farms', authRequired, wrap(async (req, res) => {
