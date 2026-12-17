@@ -148,7 +148,7 @@ export default function FarmDetail() {
           <Stat label="مصروفات" value={money(totals.expenses)} tone="bad" small />
           <Stat label="صافي" value={money(totals.revenue - totals.expenses)} tone={totals.revenue - totals.expenses >= 0 ? 'good' : 'bad'} small />
           <Stat label="تكلفة المبيدات" value={money(totals.pesticideCost)} small />
-          <Stat label="قيمة المخزن" value={money(totals.warehouseValue)} small />
+          <Stat label="قيمة المخزون" value={money(totals.warehouseValue)} small />
           <Stat label="الزيارات" value={num(totals.visits)} small />
         </div>
       </div>
