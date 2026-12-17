@@ -78,8 +78,10 @@ export function attachSocket(server, { jwtSecret, allowedOrigins }) {
     try {
       const token = (socket.handshake.auth && socket.handshake.auth.token) || '';
       const payload = jwt.verify(token, jwtSecret);
-      const user = await User.findById(payload.sub).select('_id active');
+      if (payload.typ !== 'access') return next(new Error('unauthorized'));
+      const user = await User.findById(payload.sub).select('_id active tokenVersion');
       if (!user || user.active === false) return next(new Error('unauthorized'));
+      if ((user.tokenVersion || 0) !== (payload.tv || 0)) return next(new Error('unauthorized'));
       socket.data.userId = String(user._id);
       next();
     } catch (e) {
