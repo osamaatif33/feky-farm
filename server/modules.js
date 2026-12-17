@@ -290,8 +290,16 @@ export function mountModules(app, ctx) {
     const movements = await StockMovement.find({ purchase: doc._id });
     for (const m of movements) {
       const item = await InventoryItem.findById(m.item);
-      if (item) { item.quantity = Math.max(0, num(item.quantity) - num(m.quantity)); await item.save(); }
+      if (item) {
+        item.quantity = Math.max(0, num(item.quantity) - num(m.quantity));
+        await item.save();
+      }
       await m.deleteOne();
+      // لو الصنف اتعمل أوتوماتيك من الفاتورة دي ومالوش أي حركة تانية ورصيده صفر، نشيله
+      if (item) {
+        const stillUsed = await StockMovement.countDocuments({ item: item._id });
+        if (stillUsed === 0 && num(item.quantity) === 0) await item.deleteOne();
+      }
     }
     await doc.deleteOne();
     await logActivity(req, g.farm._id, 'delete', 'purchase', 'حذف فاتورة شراء من ' + doc.supplierName);
