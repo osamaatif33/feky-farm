@@ -57,6 +57,8 @@ const BASE = {
   'الإيرادات (هذا العام)': 'Revenue (this year)',
   'المصروفات (هذا العام)': 'Expenses (this year)',
   'الصافي': 'Net',
+  'الرصيد التشغيلي': 'Operating balance',
+  'إجمالي التكاليف': 'Total costs',
   'زيارات آخر ٣٠ يوم': 'Visits (last 30 days)',
   'قيمة المخزون': 'Inventory value',
   'أصناف تحت حد التنبيه': 'Items below alert level',
