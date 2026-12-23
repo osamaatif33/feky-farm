@@ -252,3 +252,89 @@ tfoot td{font-weight:800;background:var(--bg)}
   --surface:#fbfdf9;--hover:#eef7ea;--day:#eef3ea;
   background:#fff;color:#1b2a18;
 }
+
+/* ===== AgriCore redesign: dark green + lime + ivory ===== */
+@media screen{
+:root,:root[data-theme="light"]{
+  --bg:#f3f1e4;--card:#fffdf4;--ink:#12291a;--soft:#5c6f5e;--line:#dde3c8;
+  --main:#0b5c33;--leaf:#a3d635;--deep:#07301d;--lime:#c6f24e;--on:#f4ffd6;
+  --surface:#faf7ea;--hover:#eef4dc;--radius:18px;--radius-sm:12px;
+  --shadow:rgba(7,48,29,.18);
+}
+:root[data-theme="dark"]{
+  --bg:#071a10;--card:#0d2718;--ink:#eef7e2;--soft:#a8bda4;--line:#1e4029;
+  --main:#a3d635;--leaf:#c6f24e;--deep:#04120a;--lime:#c6f24e;--on:#0a2413;
+  --surface:#0a2114;--hover:#12331f;--radius:18px;--radius-sm:12px;
+}
+body{background:
+  radial-gradient(900px 420px at 85% -80px,rgba(163,214,53,.20),transparent 60%),
+  radial-gradient(700px 380px at 0% 0%,rgba(11,92,51,.14),transparent 55%),var(--bg)}
+h1{font-size:22px;letter-spacing:-.3px}
+h2{font-size:17px}
+.card,.stat,.chatlist,.chatthread{border-radius:var(--radius);box-shadow:0 10px 28px -18px var(--shadow)}
+.card{padding:18px}
+.stat{position:relative;overflow:hidden;padding:16px}
+.stat::before{content:"";position:absolute;inset-inline:0;top:0;height:4px;background:linear-gradient(90deg,var(--main),var(--lime))}
+.stat .v{font-size:23px}
+.btn{border-radius:12px;padding:10px 16px;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn-main{background:linear-gradient(135deg,#0b5c33,#128a4b);border-color:transparent;color:#f4ffd6;box-shadow:0 10px 22px -12px rgba(11,92,51,.75)}
+:root[data-theme="dark"] .btn-main{background:linear-gradient(135deg,#a3d635,#65a30d);color:#0a2413}
+.chip{font-weight:700}
+.tabs button{padding:8px 16px}
+.tabs button.on{background:linear-gradient(135deg,#0b5c33,#128a4b);color:#f4ffd6}
+th{background:var(--hover);color:var(--main)}
+.list-item{transition:background .15s}
+a.list-item:hover{background:var(--hover)}
+.field input,.field select,.field textarea{border-radius:12px;padding:11px 13px;background:var(--surface)}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid rgba(163,214,53,.45)}
+.topbar{padding:16px 0 12px}
+.topbar .logo,.login .brand .logo{background:linear-gradient(145deg,#07301d,#128a4b);box-shadow:0 12px 24px -12px rgba(7,48,29,.8)}
+.iconbtn{border-radius:12px;width:38px;height:38px}
+.rolechip{background:rgba(163,214,53,.18);border-color:rgba(163,214,53,.45);color:var(--main);font-weight:800}
+.bottomnav{background:linear-gradient(180deg,#0a3d23,#07301d);border-top:0;box-shadow:0 -12px 30px -18px rgba(7,48,29,.8)}
+.bottomnav a{color:#b9d3ae}
+.bottomnav a.on{color:var(--lime)}
+.bottomnav a.on svg{color:var(--lime)}
+.hero-card{border:0;color:#fff;padding:26px;min-height:150px;display:flex;align-items:center;
+  background:linear-gradient(270deg,rgba(7,48,29,.92) 30%,rgba(7,48,29,.45)),url("https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=1600&q=80&auto=format&fit=crop") center/cover}
+.hero-card h2{font-size:26px}
+.hero-card small{color:#d9ecc8;font-size:13px}
+.hero-card .chip.main{background:rgba(198,242,78,.2);border-color:rgba(198,242,78,.55);color:#eaffb0}
+.login{padding:0;background:var(--bg)}
+.login .shell{display:grid;width:100%;min-height:100vh}
+.login .hero{position:relative;min-height:240px;color:#fff;display:flex;align-items:flex-end;padding:28px;
+  background:linear-gradient(180deg,rgba(7,48,29,.15),rgba(7,48,29,.88)),url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1600&q=80&auto=format&fit=crop") center/cover}
+.login .hero h2{font-size:30px;line-height:1.3;max-width:520px}
+.login .hero p{color:#e2f0cf;margin-top:8px;max-width:520px}
+.login .feats{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.login .feats span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(6px);padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700}
+.login .panel{display:flex;align-items:center;justify-content:center;padding:28px 20px}
+.login .box{max-width:430px}
+.login .brand{align-items:flex-start;text-align:start}
+.login .brand h1{font-size:34px}
+.demo{background:var(--surface);border:1px dashed rgba(11,92,51,.4);border-radius:14px}
+.demo .cred{padding:8px 4px;border-radius:8px}
+.demo .cred:hover{background:var(--hover)}
+.pwmeter{height:7px;border-radius:99px;background:var(--line);overflow:hidden;margin:-2px 0 10px}
+.pwmeter>span{display:block;height:100%;border-radius:99px;transition:width .25s,background .25s}
+@media (min-width:900px){
+  .login .shell{grid-template-columns:1.15fr 1fr}
+  .login .hero{min-height:100vh;padding:48px}
+  .login .hero h2{font-size:42px}
+}
+@media (min-width:1024px){
+  .wrap{max-width:1440px;padding:0 28px;display:grid;grid-template-columns:252px minmax(0,1fr);
+    grid-template-areas:"side head" "side main";column-gap:28px}
+  .topbar{grid-area:head;position:sticky;top:0;z-index:30;backdrop-filter:blur(10px)}
+  .wrap>main{grid-area:main;min-width:0}
+  .topnav{grid-area:side;display:flex;flex-direction:column;gap:6px;border:0;margin:16px 0;
+    background:linear-gradient(180deg,#0a3d23,#062b19);border-radius:22px;padding:18px 12px;
+    position:sticky;top:16px;height:calc(100vh - 32px);overflow:auto;
+    box-shadow:0 24px 44px -24px rgba(7,48,29,.85)}
+  .topnav::before{content:"AgriCore";color:#fff;font-weight:800;font-size:20px;padding:4px 12px 14px}
+  .topnav a{color:#b9d3ae;border:0;border-radius:12px;padding:12px 14px;font-size:14px}
+  .topnav a:hover{background:rgba(255,255,255,.08);color:#fff}
+  .topnav a.on{background:linear-gradient(135deg,rgba(198,242,78,.28),rgba(163,214,53,.14));color:var(--lime)}
+}
+}

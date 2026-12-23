@@ -23,7 +23,7 @@ export default function Home() {
 
   return (
     <div className="stack">
-      <div className="card">
+      <div className="card hero-card">
         <div className="spread">
           <div>
             <h2>{tr('أهلاً،')} {user.name}</h2>
