@@ -75,6 +75,11 @@ export default function Profile() {
         {err && <div className="err">{err}</div>}
         <div className="field"><label>{t('كلمة المرور الحالية')}</label><input type="password" value={cur} onChange={(e) => setCur(e.target.value)} required /></div>
         <div className="field"><label>{t('كلمة المرور الجديدة')}</label><input type="password" value={next} onChange={(e) => setNext(e.target.value)} required /></div>
+        {next && (() => {
+          const score = Math.min(4, (next.length >= 8 ? 1 : 0) + (next.length >= 12 ? 1 : 0) + (/[A-Za-z]/.test(next) && /\d/.test(next) ? 1 : 0) + (/[^A-Za-z0-9]/.test(next) ? 1 : 0));
+          const colors = ['#b4442f', '#e07b39', '#f5c827', '#a3d635', '#128a4b'];
+          return <div className="pwmeter" aria-hidden="true"><span style={{ width: ((score + 1) * 20) + '%', background: colors[score] }} /></div>;
+        })()}
         <button className="btn btn-main" type="submit" disabled={busy}>{busy ? t('جاري الحفظ…') : t('حفظ')}</button>
       </form>
 

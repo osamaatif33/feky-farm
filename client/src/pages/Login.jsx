@@ -34,6 +34,18 @@ export default function Login() {
 
   return (
     <div className="login">
+     <div className="shell">
+      <section className="hero">
+        <div>
+          <h2>{t('مزرعتك كلها، في مكان واحد')}</h2>
+          <p>{t('نظام إدارة المزارع: المبيدات، المخزن، المصاريف، الزيارات والتقارير')}</p>
+          <div className="feats">
+            <span>{t('المبيدات')}</span><span>{t('المخزن')}</span><span>{t('المصاريف')}</span>
+            <span>{t('الزيارات')}</span><span>{t('التقارير')}</span>
+          </div>
+        </div>
+      </section>
+      <section className="panel">
       <div className="box">
         <div className="brand">
           <div className="logo"><Logo size={62} /></div>
@@ -69,6 +81,8 @@ export default function Login() {
           </div>
         </div>
       </div>
+      </section>
+     </div>
     </div>
   );
 }
