@@ -104,8 +104,10 @@ const publicUser = (u) => ({
   prefs: { theme: (u.prefs && u.prefs.theme) || 'light', lang: (u.prefs && u.prefs.lang) || 'ar' }
 });
 
-const signAccess = (u) => jwt.sign({ sub: String(u._id), tv: u.tokenVersion || 0, typ: 'access' }, JWT_SECRET, { expiresIn: ACCESS_TTL });
-const signRefresh = (u) => jwt.sign({ sub: String(u._id), tv: u.tokenVersion || 0, typ: 'refresh' }, JWT_SECRET, { expiresIn: REFRESH_TTL });
+const signAccess = (u) => jwt.sign({ sub: String(u._id), tv: u.tokenVersion || 0, typ: 'access' }, JWT_SECRET, { expiresIn: ACCESS_TTL, algorithm: 'HS256' });
+const signRefresh = (u) => jwt.sign({ sub: String(u._id), tv: u.tokenVersion || 0, typ: 'refresh' }, JWT_SECRET, { expiresIn: REFRESH_TTL, algorithm: 'HS256' });
+// Compared against when the email is unknown, so login timing does not reveal account existence.
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 12);
 const issueTokens = (u) => ({ token: signAccess(u), refreshToken: signRefresh(u) });
 
 const authRequired = wrap(async (req, res, next) => {
@@ -113,7 +115,7 @@ const authRequired = wrap(async (req, res, next) => {
   const t = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!t) return res.status(401).json({ error: 'مطلوب تسجيل الدخول' });
   let payload;
-  try { payload = jwt.verify(t, JWT_SECRET); } catch { return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' }); }
+  try { payload = jwt.verify(t, JWT_SECRET, { algorithms: ['HS256'] }); } catch { return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' }); }
   if (payload.typ !== 'access') return res.status(401).json({ error: 'نوع التوكن غير صحيح' });
   const user = await User.findById(payload.sub);
   if (!user || user.active === false) return res.status(401).json({ error: 'الحساب غير متاح' });
@@ -126,6 +128,22 @@ const ownerOnly = (req, res, next) => {
   if (req.user.role !== 'owner') return res.status(403).json({ error: 'هذه العملية لصاحب المزرعة فقط' });
   next();
 };
+
+// Engineers an owner may see/manage: ones he created, plus ones assigned to his farms.
+async function ownerEngineerIds(ownerId) {
+  const [farms, created] = await Promise.all([
+    Farm.find({ owner: ownerId }).select('engineers').lean(),
+    User.find({ role: 'engineer', createdBy: ownerId }).select('_id').lean()
+  ]);
+  const ids = new Set(created.map((u) => String(u._id)));
+  for (const f of farms) for (const e of f.engineers || []) ids.add(String(e));
+  return [...ids];
+}
+
+async function canManageEngineer(owner, engineer) {
+  if (engineer.createdBy && String(engineer.createdBy) === String(owner._id)) return true;
+  return !!(await Farm.exists({ owner: owner._id, engineers: engineer._id }));
+}
 
 async function audit(req, action, detail, actor) {
   try {
@@ -273,8 +291,11 @@ for (const [kind, cfg] of Object.entries(ENTRIES)) {
     const bad = validateEntry(kind, data);
     if (bad) return res.status(400).json({ error: bad });
     const doc = { farm: req.farm._id, createdBy: req.user._id, ...data };
-    if (kind === 'pesticides') doc.engineer = req.user.role === 'engineer' ? req.user._id : (req.body.engineer || undefined);
-    if (kind === 'visits') doc.engineer = req.user.role === 'engineer' ? req.user._id : (req.body.engineer || undefined);
+    if (kind === 'pesticides' || kind === 'visits') {
+      const assigned = mongoose.isValidObjectId(req.body.engineer)
+        && req.farm.engineers.some((e) => String(e._id) === String(req.body.engineer));
+      doc.engineer = req.user.role === 'engineer' ? req.user._id : (assigned ? req.body.engineer : undefined);
+    }
     if (kind === 'warehouse') doc.updatedBy = req.user._id;
     const created = await cfg.model.create(doc);
     await logActivity(req, req.farm._id, 'create', cfg.entity, cfg.label + ': ' + cfg.describe(created));
@@ -332,7 +353,8 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const password = String(req.body.password || '');
   if (!email || !password) return res.status(400).json({ error: 'أدخل البريد وكلمة المرور' });
   const user = await User.findOne({ email });
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  const passwordOk = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
+  if (!user || !passwordOk) {
     await audit(req, 'login_failed', email, user || null);
     if (user) {
       const since = new Date(Date.now() - 15 * 60 * 1000);
@@ -367,7 +389,7 @@ app.post('/api/auth/refresh', refreshLimiter, wrap(async (req, res) => {
   const raw = String(req.body.refreshToken || '');
   if (!raw) return res.status(401).json({ error: 'مطلوب توكن التجديد' });
   let payload;
-  try { payload = jwt.verify(raw, JWT_SECRET); } catch { return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' }); }
+  try { payload = jwt.verify(raw, JWT_SECRET, { algorithms: ['HS256'] }); } catch { return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' }); }
   if (payload.typ !== 'refresh') return res.status(401).json({ error: 'نوع التوكن غير صحيح' });
   const user = await User.findById(payload.sub);
   if (!user || user.active === false) return res.status(401).json({ error: 'الحساب غير متاح' });
@@ -395,7 +417,7 @@ app.put('/api/auth/prefs', authRequired, wrap(async (req, res) => {
 app.post('/api/auth/password', authRequired, wrap(async (req, res) => {
   const current = String(req.body.currentPassword || '');
   const next = String(req.body.newPassword || '');
-  if (next.length < 6) return res.status(400).json({ error: 'كلمة المرور الجديدة ٦ أحرف على الأقل' });
+  if (next.length < 8) return res.status(400).json({ error: 'كلمة المرور الجديدة ٨ أحرف على الأقل' });
   if (!(await bcrypt.compare(current, req.user.passwordHash))) return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
   req.user.passwordHash = await bcrypt.hash(next, 12);
   req.user.tokenVersion = (req.user.tokenVersion || 0) + 1;
@@ -557,7 +579,8 @@ app.get('/api/farms/:id/activity', authRequired, farmAccess, wrap(async (req, re
 }));
 
 app.get('/api/team/engineers', authRequired, ownerOnly, wrap(async (req, res) => {
-  const engineers = await User.find({ role: 'engineer' }).sort({ createdAt: 1 }).lean();
+  const engineerIds = await ownerEngineerIds(req.user._id);
+  const engineers = await User.find({ _id: { $in: engineerIds }, role: 'engineer' }).sort({ createdAt: 1 }).lean();
   const farms = await Farm.find({ owner: req.user._id }).select('name engineers').lean();
   res.json({
     engineers: engineers.map((e) => ({
@@ -574,10 +597,10 @@ app.post('/api/team/engineers', authRequired, ownerOnly, wrap(async (req, res) =
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!name || !email) return res.status(400).json({ error: 'الاسم والبريد مطلوبان' });
-  if (password.length < 6) return res.status(400).json({ error: 'كلمة المرور ٦ أحرف على الأقل' });
+  if (password.length < 8) return res.status(400).json({ error: 'كلمة المرور ٨ أحرف على الأقل' });
   if (await User.findOne({ email })) return res.status(409).json({ error: 'البريد مستخدم بالفعل' });
   const engineer = await User.create({
-    name, email, role: 'engineer',
+    name, email, role: 'engineer', createdBy: req.user._id,
     passwordHash: await bcrypt.hash(password, 12),
     phone: req.body.phone || '', title: req.body.title || 'مهندس زراعي',
     specialty: req.body.specialty || '', bio: req.body.bio || ''
@@ -588,11 +611,15 @@ app.post('/api/team/engineers', authRequired, ownerOnly, wrap(async (req, res) =
 }));
 
 app.put('/api/team/engineers/:id', authRequired, ownerOnly, wrap(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'معرّف غير صحيح' });
   const engineer = await User.findOne({ _id: req.params.id, role: 'engineer' });
-  if (!engineer) return res.status(404).json({ error: 'المهندس غير موجود' });
+  if (!engineer || !(await canManageEngineer(req.user, engineer))) return res.status(404).json({ error: 'المهندس غير موجود' });
+  if (req.body.password && String(req.body.password).length < 8) return res.status(400).json({ error: 'كلمة المرور ٨ أحرف على الأقل' });
   for (const f of ['name', 'phone', 'title', 'specialty', 'bio']) if (req.body[f] !== undefined) engineer[f] = req.body[f];
   if (req.body.active !== undefined) engineer.active = !!req.body.active;
   if (req.body.password) engineer.passwordHash = await bcrypt.hash(String(req.body.password), 12);
+  // Kill existing sessions on password reset or deactivation.
+  if (req.body.password || engineer.active === false) engineer.tokenVersion = (engineer.tokenVersion || 0) + 1;
   await engineer.save();
   await logActivity(req, null, 'update', 'engineer', 'حدّث بيانات المهندس ' + engineer.name);
   res.json({ engineer: publicUser(engineer) });
@@ -767,10 +794,18 @@ app.get('/api/reports/owner', authRequired, ownerOnly, wrap(async (req, res) => 
 
 app.get('/api/reports/engineer/:id', authRequired, wrap(async (req, res) => {
   const id = req.params.id;
+  if (!mongoose.isValidObjectId(id)) return res.status(400).json({ error: 'معرّف غير صحيح' });
   if (req.user.role !== 'owner' && String(req.user._id) !== String(id)) return res.status(403).json({ error: 'غير مسموح' });
   const engineer = await User.findById(id).lean();
   if (!engineer) return res.status(404).json({ error: 'المهندس غير موجود' });
-  const farms = await Farm.find({ engineers: engineer._id }).populate('owner', 'name').lean();
+  if (req.user.role === 'owner' && String(req.user._id) !== String(id)
+      && !(await canManageEngineer(req.user, engineer))) {
+    return res.status(403).json({ error: 'غير مسموح' });
+  }
+  const farmFilter = req.user.role === 'owner' && String(req.user._id) !== String(id)
+    ? { owner: req.user._id, engineers: engineer._id }
+    : { engineers: engineer._id };
+  const farms = await Farm.find(farmFilter).populate('owner', 'name').lean();
   const farmIds = farms.map((f) => f._id);
   const { from, to } = req.query;
   const [visits, pesticides, expenses, activity] = await Promise.all([
@@ -856,7 +891,8 @@ app.get('/api/dashboard', authRequired, wrap(async (req, res) => {
 }));
 
 app.get('/api/audit', authRequired, ownerOnly, wrap(async (req, res) => {
-  const items = await Audit.find({}).sort({ at: -1 }).limit(150).lean();
+  const actorIds = [req.user._id, ...(await ownerEngineerIds(req.user._id))];
+  const items = await Audit.find({ actor: { $in: actorIds } }).sort({ at: -1 }).limit(150).lean();
   res.json({ items });
 }));
 
@@ -869,6 +905,8 @@ const notify = createNotifier(io);
 mountModules(app, { wrap, authRequired, farmAccess, ownerOnly, logActivity, audit, notify, models: MODELS });
 mountPhotos(app, { wrap, authRequired, farmAccess, logActivity, models: MODELS });
 mountChat(app, { wrap, authRequired }, io, notify);
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'المسار غير موجود' }));
 
 const dist = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(dist)) {
@@ -918,9 +956,11 @@ async function main() {
   await migrateDemoEmails();
   await renameDemoOwner();
   const count = await User.countDocuments();
-  if (count === 0) {
+  if (count === 0 && process.env.SEED_DEMO !== 'false') {
     console.log('[seed] empty database, seeding demo data');
     await seed();
+  } else if (count === 0) {
+    console.log('[seed] empty database, demo seeding disabled (SEED_DEMO=false)');
   }
   server.listen(PORT, () => console.log('[web] listening on ' + PORT));
 }

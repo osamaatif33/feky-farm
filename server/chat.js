@@ -77,7 +77,7 @@ export function attachSocket(server, { jwtSecret, allowedOrigins }) {
   io.use(async (socket, next) => {
     try {
       const token = (socket.handshake.auth && socket.handshake.auth.token) || '';
-      const payload = jwt.verify(token, jwtSecret);
+      const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
       if (payload.typ !== 'access') return next(new Error('unauthorized'));
       const user = await User.findById(payload.sub).select('_id active tokenVersion');
       if (!user || user.active === false) return next(new Error('unauthorized'));

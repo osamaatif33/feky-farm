@@ -10,6 +10,8 @@ const num = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
+// Clamp money/quantity inputs to a sane non-negative range.
+const bounded = (v, max = 1e9) => Math.min(Math.max(num(v), 0), max);
 const toDate = (v) => {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
@@ -130,16 +132,15 @@ export function mountModules(app, ctx) {
   app.post('/api/farms/:farmId/inventory', authRequired, farmAccess, wrap(async (req, res) => {
     const name = clean(req.body.name, 120);
     if (!name) return res.status(400).json({ error: 'اسم الصنف مطلوب' });
-    const quantity = num(req.body.quantity);
-    if (quantity < 0) return res.status(400).json({ error: 'الكمية لا تكون سالبة' });
+    const quantity = bounded(req.body.quantity);
     const item = await InventoryItem.create({
       farm: req.farm._id,
       name,
       category: INVENTORY_CATEGORIES[req.body.category] ? req.body.category : 'other',
       unit: clean(req.body.unit, 20) || 'كجم',
       quantity,
-      minQuantity: num(req.body.minQuantity),
-      unitPrice: num(req.body.unitPrice),
+      minQuantity: bounded(req.body.minQuantity),
+      unitPrice: bounded(req.body.unitPrice),
       supplier: clean(req.body.supplier, 120),
       notes: clean(req.body.notes, 500),
       updatedBy: req.user._id
@@ -161,7 +162,7 @@ export function mountModules(app, ctx) {
     const g = await guard(doc, req.user, res);
     if (!g) return;
     for (const f of ['name', 'unit', 'supplier', 'notes']) if (req.body[f] !== undefined) doc[f] = clean(req.body[f], 200);
-    for (const f of ['minQuantity', 'unitPrice']) if (req.body[f] !== undefined) doc[f] = num(req.body[f]);
+    for (const f of ['minQuantity', 'unitPrice']) if (req.body[f] !== undefined) doc[f] = bounded(req.body[f]);
     if (req.body.category && INVENTORY_CATEGORIES[req.body.category]) doc.category = req.body.category;
     doc.updatedBy = req.user._id;
     await doc.save();
@@ -194,10 +195,11 @@ export function mountModules(app, ctx) {
   }));
 
   app.post('/api/farms/:farmId/movements', authRequired, farmAccess, wrap(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.body.itemId)) return res.status(400).json({ error: 'اختر صنفاً من مخزن المزرعة' });
     const item = await InventoryItem.findOne({ _id: req.body.itemId, farm: req.farm._id });
     if (!item) return res.status(400).json({ error: 'اختر صنفاً من مخزن المزرعة' });
     const type = req.body.type === 'out' ? 'out' : 'in';
-    const quantity = num(req.body.quantity);
+    const quantity = bounded(req.body.quantity);
     if (quantity <= 0) return res.status(400).json({ error: 'الكمية يجب أن تكون أكبر من صفر' });
     const d = toDate(req.body.date) || new Date();
     if (type === 'out' && quantity > num(item.quantity)) {
@@ -247,8 +249,8 @@ export function mountModules(app, ctx) {
       itemId: mongoose.isValidObjectId(l.itemId) ? l.itemId : undefined,
       name: clean(l.name, 140),
       unit: clean(l.unit, 20) || 'كجم',
-      quantity: num(l.quantity),
-      unitPrice: num(l.unitPrice)
+      quantity: bounded(l.quantity),
+      unitPrice: bounded(l.unitPrice)
     })).filter((l) => l.name && l.quantity > 0);
     if (lines.length === 0) return res.status(400).json({ error: 'أضف بنداً واحداً على الأقل بكمية أكبر من صفر' });
     const total = lines.reduce((a, l) => a + l.quantity * l.unitPrice, 0);
@@ -315,8 +317,7 @@ export function mountModules(app, ctx) {
   app.post('/api/farms/:farmId/workers', authRequired, farmAccess, wrap(async (req, res) => {
     const name = clean(req.body.name, 120);
     if (!name) return res.status(400).json({ error: 'اسم العامل مطلوب' });
-    const wageAmount = num(req.body.wageAmount);
-    if (wageAmount < 0) return res.status(400).json({ error: 'الأجر لا يكون سالباً' });
+    const wageAmount = bounded(req.body.wageAmount);
     const worker = await Worker.create({
       farm: req.farm._id, name, phone: clean(req.body.phone, 30), role: clean(req.body.role, 60) || 'عامل',
       wageType: req.body.wageType === 'monthly' ? 'monthly' : 'daily', wageAmount
@@ -332,7 +333,7 @@ export function mountModules(app, ctx) {
     if (!g) return;
     for (const f of ['name', 'phone', 'role']) if (req.body[f] !== undefined) doc[f] = clean(req.body[f], 120);
     if (req.body.wageType) doc.wageType = req.body.wageType === 'monthly' ? 'monthly' : 'daily';
-    if (req.body.wageAmount !== undefined) doc.wageAmount = num(req.body.wageAmount);
+    if (req.body.wageAmount !== undefined) doc.wageAmount = bounded(req.body.wageAmount);
     if (req.body.active !== undefined) doc.active = !!req.body.active;
     await doc.save();
     await logActivity(req, doc.farm, 'update', 'worker', 'تعديل عامل: ' + doc.name);
@@ -360,6 +361,7 @@ export function mountModules(app, ctx) {
   }));
 
   app.post('/api/farms/:farmId/attendance', authRequired, farmAccess, wrap(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.body.workerId)) return res.status(400).json({ error: 'اختر عاملاً من عمال المزرعة' });
     const worker = await Worker.findOne({ _id: req.body.workerId, farm: req.farm._id });
     if (!worker) return res.status(400).json({ error: 'اختر عاملاً من عمال المزرعة' });
     const d = toDate(req.body.date);
@@ -380,6 +382,9 @@ export function mountModules(app, ctx) {
     if (!doc) return res.status(404).json({ error: 'السجل غير موجود' });
     const g = await guard(doc, req.user, res);
     if (!g) return;
+    if (!g.isOwner && String(doc.createdBy || '') !== String(req.user._id)) {
+      return res.status(403).json({ error: 'حذف الحضور لصاحب المزرعة أو من سجّله فقط' });
+    }
     await doc.deleteOne();
     res.json({ ok: true });
   }));
@@ -391,9 +396,10 @@ export function mountModules(app, ctx) {
   }));
 
   app.post('/api/farms/:farmId/adjustments', authRequired, farmAccess, wrap(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.body.workerId)) return res.status(400).json({ error: 'اختر عاملاً من عمال المزرعة' });
     const worker = await Worker.findOne({ _id: req.body.workerId, farm: req.farm._id });
     if (!worker) return res.status(400).json({ error: 'اختر عاملاً من عمال المزرعة' });
-    const amount = num(req.body.amount);
+    const amount = bounded(req.body.amount);
     if (amount <= 0) return res.status(400).json({ error: 'المبلغ يجب أن يكون أكبر من صفر' });
     const month = /^\d{4}-\d{2}$/.test(req.body.month || '') ? req.body.month : monthKey();
     const type = ['advance', 'deduction', 'bonus'].includes(req.body.type) ? req.body.type : 'advance';
@@ -434,7 +440,7 @@ export function mountModules(app, ctx) {
     const d = toDate(req.body.date);
     if (!d) return res.status(400).json({ error: 'تاريخ الفاتورة غير صحيح' });
     const lines = (Array.isArray(req.body.items) ? req.body.items.slice(0, 40) : [])
-      .map((l) => ({ crop: clean(l.crop, 120), quantity: num(l.quantity), unit: clean(l.unit, 20) || 'طن', unitPrice: num(l.unitPrice) }))
+      .map((l) => ({ crop: clean(l.crop, 120), quantity: bounded(l.quantity), unit: clean(l.unit, 20) || 'طن', unitPrice: bounded(l.unitPrice) }))
       .filter((l) => l.crop && l.quantity > 0);
     if (lines.length === 0) return res.status(400).json({ error: 'أضف بنداً واحداً على الأقل' });
     const total = lines.reduce((a, l) => a + l.quantity * l.unitPrice, 0);
