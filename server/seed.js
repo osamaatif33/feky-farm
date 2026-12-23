@@ -12,12 +12,12 @@ export async function seed() {
     phone: '+201280146600', title: 'صاحب المزرعة', bio: 'يدير مزرعتين في الشرقية والبحيرة.'
   });
   const mahmoud = await User.create({
-    name: 'محمود عبد الرحمن', email: 'mahmoud@agricore.app', passwordHash: pass, role: 'engineer',
+    name: 'محمود عبد الرحمن', email: 'mahmoud@agricore.app', passwordHash: pass, role: 'engineer', createdBy: owner._id,
     phone: '+201000112233', title: 'مهندس زراعي', specialty: 'وقاية النبات',
     bio: 'مهندس وقاية نبات، متابعة الرش وبرامج المكافحة.'
   });
   const sara = await User.create({
-    name: 'سارة فؤاد', email: 'sara@agricore.app', passwordHash: pass, role: 'engineer',
+    name: 'سارة فؤاد', email: 'sara@agricore.app', passwordHash: pass, role: 'engineer', createdBy: owner._id,
     phone: '+201000445566', title: 'مهندسة زراعية', specialty: 'الإنتاج النباتي',
     bio: 'مهندسة إنتاج نباتي، متابعة الصوب والمحاصيل الصيفية.'
   });

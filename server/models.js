@@ -11,6 +11,7 @@ const userSchema = new Schema({
   specialty: { type: String, default: '' },
   bio: { type: String, default: '' },
   active: { type: Boolean, default: true },
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User', index: true },
   tokenVersion: { type: Number, default: 0 },
   prefs: {
     theme: { type: String, enum: ['light', 'dark'], default: 'light' },

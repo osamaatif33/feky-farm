@@ -49,7 +49,7 @@ export function mountPhotos(app, ctx) {
 
   app.get('/api/farms/:farmId/photos', authRequired, farmAccess, wrap(async (req, res) => {
     const q = { farm: req.farm._id };
-    if (req.query.kind) q.kind = req.query.kind;
+    if (['gallery', 'movement', 'visit', 'expense', 'invoice', 'purchase'].includes(req.query.kind)) q.kind = req.query.kind;
     const items = await Photo.find(q).select('-data').sort({ date: -1, createdAt: -1 }).limit(300).lean();
     res.json({ items: items.map(toMeta), maxBytes: MAX_BYTES });
   }));
@@ -125,8 +125,20 @@ export function mountPhotos(app, ctx) {
 
   app.get('/api/users/:id/avatar', authRequired, wrap(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).end();
-    const user = await User.findById(req.params.id).select('avatar');
+    const user = await User.findById(req.params.id).select('avatar createdBy');
     if (!user || !user.avatar || !user.avatar.data) return res.status(404).end();
+    const me = String(req.user._id);
+    const target = String(user._id);
+    if (me !== target) {
+      const related = (user.createdBy && String(user.createdBy) === me)
+        || (req.user.createdBy && String(req.user.createdBy) === target)
+        || await Farm.exists({ $or: [
+          { owner: target, engineers: req.user._id },
+          { owner: req.user._id, engineers: target },
+          { engineers: { $all: [req.user._id, target] } }
+        ] });
+      if (!related) return res.status(403).end();
+    }
     res.setHeader('Content-Type', user.avatar.mime || 'image/jpeg');
     res.setHeader('Cache-Control', 'private, max-age=600');
     res.send(user.avatar.data);
